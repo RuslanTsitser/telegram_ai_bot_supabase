@@ -144,24 +144,17 @@ ${i18n.t("target_carbs")}: ${calculations?.target_carbs_g} ${i18n.t("g")}
     return true;
   }
 
-  // Команды /subscriptions и /subscriptions_test
-  if (
-    (message === "/subscriptions" || message === "/subscriptions_test") &&
-    chatType === "private"
-  ) {
+  // Команда /subscriptions
+  if (message === "/subscriptions" && chatType === "private") {
     console.log("subscriptions command");
-    const inTest = message === "/subscriptions_test";
 
     // Логируем просмотр подписок
-    await logEvent(ctx.from.id, "telegram", "subscription_viewed", {
-      is_test: inTest,
-    });
+    await logEvent(ctx.from.id, "telegram", "subscription_viewed", {});
 
     const ok = await replyWithAvailableSubscriptions(
       ctx,
       supabase,
       i18n,
-      inTest,
     );
     if (!ok) {
       await ctx.reply(i18n.t("error"));
@@ -222,8 +215,11 @@ ${i18n.t("target_carbs")}: ${calculations?.target_carbs_g} ${i18n.t("g")}
     return true;
   }
 
-  // Команда /support
-  if (message === "/support" && chatType === "private") {
+  // Команды /support и /paysupport (вторая обязательна для ботов с оплатой звёздами)
+  if (
+    (message === "/support" || message === "/paysupport") &&
+    chatType === "private"
+  ) {
     console.log("support command");
 
     if (!config || !config.supportChannelId) {
@@ -297,7 +293,11 @@ ${i18n.t("target_carbs")}: ${calculations?.target_carbs_g} ${i18n.t("g")}
       one_time_keyboard: false,
     };
 
-    await ctx.reply(i18n.t("support_mode_activated"), {
+    const supportText = message === "/paysupport"
+      ? i18n.t("paysupport_info") + "\n\n" + i18n.t("support_mode_activated")
+      : i18n.t("support_mode_activated");
+
+    await ctx.reply(supportText, {
       reply_markup: supportKeyboard,
     });
     return true;

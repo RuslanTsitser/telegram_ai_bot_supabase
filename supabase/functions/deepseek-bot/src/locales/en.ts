@@ -84,7 +84,11 @@ export const en = {
     '🎉 Subscription "{planName}" successfully activated!',
   subscription_expires: "Available until: {date}",
   subscription_full_access: "Now you have full access to all features!",
-  payment_error: "❌ Error processing payment",
+  payment_error: "❌ Error processing payment. Contact us: /paysupport",
+  payment_invoice_outdated:
+    "This invoice is outdated. Open /subscriptions and choose a plan again.",
+  paysupport_info:
+    "💫 Payment question: tell us the payment date and plan, and describe the problem.",
 
   // Image analysis
   image_analysis_premium_only:

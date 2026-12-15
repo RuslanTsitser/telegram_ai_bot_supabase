@@ -84,7 +84,12 @@ export const ru = {
   subscription_activated: '🎉 Подписка "{planName}" успешно активирована!',
   subscription_expires: "Доступен до: {date}",
   subscription_full_access: "Теперь у вас есть полный доступ ко всем функциям!",
-  payment_error: "❌ Произошла ошибка при обработке платежа",
+  payment_error:
+    "❌ Произошла ошибка при обработке платежа. Напишите нам: /paysupport",
+  payment_invoice_outdated:
+    "Счёт устарел. Откройте /subscriptions и выберите тариф заново.",
+  paysupport_info:
+    "💫 Вопрос по оплате: укажите дату платежа и тариф, опишите проблему.",
 
   // Анализ изображений
   image_analysis_premium_only:

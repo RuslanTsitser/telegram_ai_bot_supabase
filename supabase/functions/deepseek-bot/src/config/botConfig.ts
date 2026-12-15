@@ -2,8 +2,6 @@ export interface BotConfig {
   id: string;
   token: string;
   secret: string;
-  youKassaProviderToken: string;
-  youKassaProviderTestToken: string;
   supportChannelId?: number; // ID канала поддержки (опционально)
   supportDiscussionGroupId?: number; // ID группы обсуждений для канала (опционально)
 }
@@ -13,10 +11,6 @@ export const BOT_CONFIGS: Record<string, BotConfig> = {
     id: "deepseek",
     token: Deno.env.get("DEEPSEEK_BOT_TOKEN") || "",
     secret: Deno.env.get("DEEPSEEK_BOT_FUNCTION_SECRET") || "",
-    youKassaProviderToken: Deno.env.get("DEEPSEEK_YOOKASSA_PROVIDER_TOKEN") ||
-      "",
-    youKassaProviderTestToken:
-      Deno.env.get("DEEPSEEK_YOOKASSA_PROVIDER_TOKEN_TEST") || "",
     supportChannelId: Deno.env.get("SUPPORT_CHANNEL_ID")
       ? parseInt(Deno.env.get("SUPPORT_CHANNEL_ID")!)
       : undefined,
@@ -28,10 +22,6 @@ export const BOT_CONFIGS: Record<string, BotConfig> = {
     id: "production",
     token: Deno.env.get("PRODUCTION_BOT_TOKEN") || "",
     secret: Deno.env.get("PRODUCTION_BOT_FUNCTION_SECRET") || "",
-    youKassaProviderToken: Deno.env.get("PRODUCTION_YOOKASSA_PROVIDER_TOKEN") ||
-      "",
-    youKassaProviderTestToken:
-      Deno.env.get("PRODUCTION_YOOKASSA_PROVIDER_TOKEN_TEST") || "",
     supportChannelId: Deno.env.get("SUPPORT_CHANNEL_ID")
       ? parseInt(Deno.env.get("SUPPORT_CHANNEL_ID")!)
       : undefined,

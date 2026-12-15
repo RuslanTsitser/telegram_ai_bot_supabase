@@ -128,13 +128,11 @@
 
 ### 5. `subscription_viewed`
 
-**Когда логируется:** При просмотре доступных подписок (команда `/subscriptions` или `/subscriptions_test`).
+**Когда логируется:** При просмотре доступных подписок (команда `/subscriptions`).
 
 **Где:** `src/bot/handleCommands.ts` - функция `handleCommand()`
 
-**Properties:**
-
-- `is_test` - используется ли тестовый режим (`true` или `false`)
+**Properties:** нет
 
 **Пример:**
 
@@ -143,9 +141,7 @@
   "user_id": 123456789,
   "platform": "telegram",
   "event_type": "subscription_viewed",
-  "properties": {
-    "is_test": false
-  }
+  "properties": {}
 }
 ```
 
@@ -161,8 +157,8 @@
 
 - `plan_id` - ID плана подписки
 - `plan_name` - название плана
-- `price` - цена подписки
-- `is_test` - используется ли тестовый режим
+- `price` - цена подписки в Telegram Stars
+- `currency` - валюта счёта (`XTR`)
 
 **Пример:**
 
@@ -174,8 +170,8 @@
   "properties": {
     "plan_id": "uuid",
     "plan_name": "Месячный",
-    "price": 299,
-    "is_test": false
+    "price": 250,
+    "currency": "XTR"
   }
 }
 ```
@@ -192,8 +188,8 @@
 
 - `plan_id` - ID плана подписки
 - `plan_name` - название плана
-- `price` - цена подписки
-- `currency` - валюта платежа
+- `price` - цена подписки в Telegram Stars
+- `currency` - валюта платежа (`XTR`)
 - `duration_days` - длительность подписки в днях
 
 **Пример:**
@@ -206,8 +202,8 @@
   "properties": {
     "plan_id": "uuid",
     "plan_name": "Месячный",
-    "price": 299,
-    "currency": "RUB",
+    "price": 250,
+    "currency": "XTR",
     "duration_days": 30
   }
 }

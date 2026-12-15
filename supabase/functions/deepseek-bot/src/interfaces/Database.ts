@@ -49,6 +49,7 @@ export interface SubscriptionPlan {
   name: string;
   description: string;
   price: number;
+  price_stars: number | null; // цена в Telegram Stars, null — тариф не продаётся
   duration_days: number;
   is_active: boolean;
   created_at: string;

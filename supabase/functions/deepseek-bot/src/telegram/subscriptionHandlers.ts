@@ -1,6 +1,5 @@
 import { Context } from "https://deno.land/x/grammy@v1.8.3/mod.ts";
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { BotConfig } from "../config/botConfig.ts";
 import { getSubscriptionPlans } from "../db/subscriptions.ts";
 import { activateTrialByPromoCode } from "../db/upsertUser.ts";
 import { SubscriptionPlan } from "../interfaces/Database.ts";
@@ -81,22 +80,26 @@ export async function handleTrialSubscription(
   );
 }
 
-// Создание invoice для платного тарифа
+// Создание invoice для платного тарифа (оплата в Telegram Stars)
 export async function createSubscriptionInvoice(
   ctx: Context,
   plan: SubscriptionPlan,
-  test: boolean,
-  botConfig: BotConfig,
   i18n: I18n,
 ) {
   const userId = ctx.from?.id;
   if (!userId) return;
 
+  if (!plan.price_stars) {
+    console.error("Plan has no price in stars:", plan.id);
+    await ctx.answerCallbackQuery(i18n.t("subscription_invoice_error"));
+    return;
+  }
+
   try {
-    // Создаем invoice с правильными параметрами согласно документации
+    // Для Telegram Stars: валюта XTR, пустой provider token, ровно одна позиция
     await ctx.api.sendInvoice(
       ctx.chat?.id!,
-      i18n.t("subscriptions_title") + ": " + plan.name,
+      plan.name.slice(0, 32), // лимит Telegram на заголовок счёта
       plan.description ||
         i18n.t("subscriptions_title") + " " +
           formatWithDeclension(
@@ -104,13 +107,11 @@ export async function createSubscriptionInvoice(
             i18n.t("subscription_days") as unknown as [string, string, string],
           ),
       `subscription_${plan.id}_${userId}`,
-      test
-        ? botConfig.youKassaProviderTestToken
-        : botConfig.youKassaProviderToken,
-      "RUB",
+      "",
+      "XTR",
       [{
         label: plan.name,
-        amount: Math.round(plan.price * 100), // в копейках
+        amount: plan.price_stars, // в звёздах, без дробных единиц
       }],
     );
 
@@ -118,8 +119,8 @@ export async function createSubscriptionInvoice(
     await logEvent(userId, "telegram", "subscription_invoice_created", {
       plan_id: plan.id,
       plan_name: plan.name,
-      price: plan.price,
-      is_test: test,
+      price: plan.price_stars,
+      currency: "XTR",
     });
 
     await ctx.answerCallbackQuery(i18n.t("subscription_invoice_created"));
@@ -177,12 +178,15 @@ export async function replyWithAvailableSubscriptions(
   ctx: Context,
   supabase: SupabaseClient,
   i18n: I18n,
-  inTest = false,
 ): Promise<boolean> {
   const userId = ctx.from?.id;
   if (!userId) return false;
 
-  const plans = await getSubscriptionPlans(supabase, userId);
+  const allPlans = await getSubscriptionPlans(supabase, userId);
+  // Платные тарифы без цены в звёздах не показываем
+  const plans = allPlans?.filter((plan) =>
+    plan.price === 0 || plan.price_stars
+  );
   if (!plans || plans.length === 0) return false;
 
   const subscriptionMessage = i18n.t("subscriptions_title") + "\n\n";
@@ -192,10 +196,8 @@ export async function replyWithAvailableSubscriptions(
     inline_keyboard: plans.map((plan) => [{
       text: plan.price === 0
         ? `🆓 ${plan.name}`
-        : `💳 ${plan.name} за ${plan.price}₽`,
-      callback_data: inTest
-        ? `subscription_test_${plan.id}`
-        : `subscription_${plan.id}`,
+        : `${plan.name} — ${plan.price_stars} ⭐`,
+      callback_data: `subscription_${plan.id}`,
     }]),
   };
 

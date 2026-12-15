@@ -16,7 +16,7 @@ export async function handleFoodImage(
   } | null,
 ): Promise<FoodAnalysis> {
   try {
-    console.log("handleFoodImage", fileId, userText, botToken);
+    console.log("handleFoodImage", fileId, userText);
 
     const i18n = createI18n(languageCode);
     let imageContent = null;

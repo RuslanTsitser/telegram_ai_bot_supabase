@@ -122,6 +122,11 @@ export function setupBotHandlers(
         supabase,
       );
 
+      if (result.duplicate) {
+        // Повторная доставка вебхука: пользователь уже получил ответ
+        return;
+      }
+
       if (result.success) {
         // Отправляем сообщение об успешной активации
         await ctx.reply(
@@ -314,20 +319,8 @@ export function setupBotHandlers(
       return;
     }
 
-    if (
-      ctx.callbackQuery.data?.startsWith("subscription_") ||
-      ctx.callbackQuery.data?.startsWith("subscription_test_")
-    ) {
-      let planId: string;
-      let inTest = false;
-
-      if (ctx.callbackQuery.data.startsWith("subscription_test_")) {
-        planId = ctx.callbackQuery.data.replace("subscription_test_", "");
-        inTest = true;
-      } else {
-        planId = ctx.callbackQuery.data.replace("subscription_", "");
-        inTest = false;
-      }
+    if (ctx.callbackQuery.data?.startsWith("subscription_")) {
+      const planId = ctx.callbackQuery.data.replace("subscription_", "");
 
       // Получаем информацию о тарифе
       const { data: plan, error } = await supabase
@@ -345,7 +338,7 @@ export function setupBotHandlers(
         // Логика для пробного периода
         await handleTrialSubscription(ctx, plan, supabase, i18n);
       } else {
-        await createSubscriptionInvoice(ctx, plan, inTest, config, i18n);
+        await createSubscriptionInvoice(ctx, plan, i18n);
       }
     }
   });
@@ -377,6 +370,19 @@ export function setupBotHandlers(
         await ctx.answerPreCheckoutQuery(
           false,
           i18n.t("error"),
+        );
+        return;
+      }
+
+      // Счёт мог устареть: старый рублёвый, цена изменилась, тариф отключён
+      const { currency, total_amount } = ctx.preCheckoutQuery;
+      if (
+        !plan.is_active || currency !== "XTR" ||
+        total_amount !== plan.price_stars
+      ) {
+        await ctx.answerPreCheckoutQuery(
+          false,
+          i18n.t("payment_invoice_outdated"),
         );
         return;
       }
