@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { withAdminAuth } from "../_shared/auth.ts";
 
 interface ConversionFunnel {
   registered: number;
@@ -22,7 +23,7 @@ interface SubscriptionConversion {
 
 type AnalyticsType = "funnel" | "usage" | "subscription";
 
-Deno.serve(async (req: Request) => {
+Deno.serve(withAdminAuth(async (req: Request) => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -325,4 +326,4 @@ Deno.serve(async (req: Request) => {
       },
     );
   }
-});
+}));

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { withTelegramAuth } from "../_shared/auth.ts";
 
 interface UserProfileRequest {
   telegram_user_id: number;
@@ -35,7 +36,7 @@ function validateTimezone(tz: string): boolean {
   }
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(withTelegramAuth(async (req: Request) => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -99,7 +100,7 @@ Deno.serve(async (req: Request) => {
       },
     );
   }
-});
+}));
 
 // GET - Получить профиль пользователя
 async function handleGet(

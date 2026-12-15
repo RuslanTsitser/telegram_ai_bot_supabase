@@ -1,0 +1,6 @@
+{
+  "name": "Food Analyze Bot",
+  "description": "A web application to visualize a user's food analysis data from the Food Analyze Bot Supabase Edge Functions. It allows filtering by user, grouping by time periods, and paginating through the results with visual charts and summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

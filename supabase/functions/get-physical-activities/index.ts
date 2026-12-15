@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { withTelegramAuth } from "../_shared/auth.ts";
 
 // Интерфейсы для пагинации и группировки активностей
 interface PaginationOptions {
@@ -38,11 +39,10 @@ interface PhysicalActivityData {
   calories: number;
   recommendation: string;
   has_image: boolean;
-  image_url: string | null;
   created_at: string;
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(withTelegramAuth(async (req: Request) => {
   // Обработка CORS preflight запросов
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -124,7 +124,7 @@ Deno.serve(async (req: Request) => {
     let query = supabase
       .from("physical_activities")
       .select(
-        "id, description, calories, recommendation, has_image, image_url, created_at",
+        "id, description, calories, recommendation, has_image, created_at",
       )
       .eq("user_id", parseInt(telegramUserId))
       .order("created_at", { ascending: false });
@@ -199,7 +199,7 @@ Deno.serve(async (req: Request) => {
       },
     );
   }
-});
+}));
 
 /** Границы дня в часовом поясе пользователя в UTC (для фильтрации по датам). */
 function getDateBoundsInUTC(
@@ -220,8 +220,8 @@ function getDateBoundsInUTC(
   const localHour = get("hour");
   const localMin = get("minute");
   const localSec = get("second");
-  const startOfDayUtc =
-    noonUtc - (localHour * 3600 + localMin * 60 + localSec) * 1000;
+  const startOfDayUtc = noonUtc -
+    (localHour * 3600 + localMin * 60 + localSec) * 1000;
   const endOfDayUtc = startOfDayUtc + 86400000 - 1;
   return {
     start: new Date(startOfDayUtc).toISOString(),
@@ -322,4 +322,3 @@ function getWeekNumber(date: Date): number {
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
 }
-

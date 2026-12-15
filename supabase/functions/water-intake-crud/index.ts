@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { withTelegramAuth } from "../_shared/auth.ts";
 
 interface WaterIntake {
   id: string;
@@ -17,7 +18,7 @@ interface UpdateWaterIntakeRequest {
   amount?: "sips" | "glass";
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(withTelegramAuth(async (req: Request) => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -48,7 +49,7 @@ Deno.serve(async (req: Request) => {
       case "POST":
         return await handleCreate(supabase, req);
       case "PUT":
-        return await handleUpdate(supabase, req, waterIntakeId);
+        return await handleUpdate(supabase, req, waterIntakeId, telegramUserId);
       case "DELETE":
         return await handleDelete(supabase, waterIntakeId, telegramUserId);
       default:
@@ -82,7 +83,7 @@ Deno.serve(async (req: Request) => {
       },
     );
   }
-});
+}));
 
 // GET - Получить записи о воде
 async function handleGet(
@@ -92,11 +93,14 @@ async function handleGet(
 ): Promise<Response> {
   // Если указан id, получаем конкретную запись
   if (waterIntakeId) {
-    const { data, error } = await supabase
+    let query = supabase
       .from("water_intake")
       .select("*")
-      .eq("id", waterIntakeId)
-      .single();
+      .eq("id", waterIntakeId);
+    if (telegramUserId) {
+      query = query.eq("telegram_user_id", parseInt(telegramUserId));
+    }
+    const { data, error } = await query.single();
 
     if (error) {
       if (error.code === "PGRST116") {
@@ -331,6 +335,7 @@ async function handleUpdate(
   supabase: any,
   req: Request,
   waterIntakeId: string | null,
+  telegramUserId: string | null,
 ): Promise<Response> {
   if (!waterIntakeId) {
     return new Response(
@@ -385,11 +390,17 @@ async function handleUpdate(
   }
 
   // First, verify that the water intake exists
-  const { data: existingWaterIntake, error: fetchError } = await supabase
+  let existingQuery = supabase
     .from("water_intake")
     .select("id, telegram_user_id")
-    .eq("id", waterIntakeId)
-    .single();
+    .eq("id", waterIntakeId);
+  if (telegramUserId) {
+    existingQuery = existingQuery.eq(
+      "telegram_user_id",
+      parseInt(telegramUserId),
+    );
+  }
+  const { error: fetchError } = await existingQuery.single();
 
   if (fetchError) {
     if (fetchError.code === "PGRST116") {
@@ -510,7 +521,8 @@ async function handleDelete(
       return new Response(
         JSON.stringify({
           error: "Water intake not found",
-          details: "Water intake record does not exist or does not belong to this user",
+          details:
+            "Water intake record does not exist or does not belong to this user",
         }),
         {
           status: 404,

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { withTelegramAuth } from "../_shared/auth.ts";
 
 interface DailyCalories {
   date: string; // Дата в формате ISO 8601 (YYYY-MM-DDTHH:mm:ss.sssZ)
@@ -15,7 +16,7 @@ interface PaginatedResponse {
   has_more: boolean; // Есть ли еще данные
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(withTelegramAuth(async (req: Request) => {
   // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -123,7 +124,7 @@ Deno.serve(async (req: Request) => {
         const date = new Date(item.created_at);
         // Получаем дату в формате YYYY-MM-DD для группировки
         const dateKey = date.toISOString().split("T")[0];
-        
+
         // Создаем ISO дату для начала дня (00:00:00.000Z)
         const dayStart = new Date(dateKey + "T00:00:00.000Z");
         const dateStr = dayStart.toISOString(); // Полный ISO формат
@@ -182,5 +183,4 @@ Deno.serve(async (req: Request) => {
       },
     );
   }
-});
-
+}));

@@ -19,7 +19,6 @@ import {
   FoodAnalysisData,
   PhysicalActivityData,
 } from "../interfaces/Database.ts";
-import { getImageUrlFromTelegram } from "../telegram/getImageUrlFromTelegram.ts";
 import {
   createSubscriptionInvoice,
   handleTrialSubscription,
@@ -503,10 +502,6 @@ export function setupBotHandlers(
         if (!response.error) {
           if (response.content_type === "activity") {
             // Сохраняем физическую активность
-            const imageUrl = await getImageUrlFromTelegram(
-              optimalPhoto.file_id,
-              config.token,
-            );
             const activityData: PhysicalActivityData = {
               chat_id: edited.chat.id,
               user_id: edited.from.id,
@@ -517,16 +512,11 @@ export function setupBotHandlers(
               recommendation: response.recommendation,
               has_image: true,
               image_file_id: optimalPhoto.file_id,
-              image_url: imageUrl || undefined,
               user_text: caption,
             };
             await upsertPhysicalActivity(supabase, activityData);
           } else {
             // Сохраняем анализ еды
-            const imageUrl = await getImageUrlFromTelegram(
-              optimalPhoto.file_id,
-              config.token,
-            );
             const foodAnalysisData: FoodAnalysisData = {
               chat_id: edited.chat.id,
               user_id: edited.from.id,
@@ -544,7 +534,6 @@ export function setupBotHandlers(
               nutrition_score: response.nutrition_score,
               recommendation: response.recommendation,
               image_file_id: optimalPhoto.file_id,
-              image_url: imageUrl || undefined,
               user_text: caption,
               has_image: true,
             };

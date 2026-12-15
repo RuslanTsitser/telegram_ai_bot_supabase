@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { withTelegramAuth } from "../_shared/auth.ts";
 
 // Инициализация Supabase клиента
 const supabase = createClient(
@@ -210,7 +211,11 @@ async function updateReminder(
     const { data: reminder, error } = await supabase
       .from("user_reminders")
       .update({
-        ...data,
+        // Только разрешённые поля: тело запроса приходит от клиента
+        is_enabled: data.is_enabled,
+        reminder_time: data.reminder_time,
+        interval_minutes: data.interval_minutes,
+        timezone: data.timezone,
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
@@ -271,7 +276,7 @@ async function deleteReminder(
 }
 
 // Обработчик HTTP запросов
-Deno.serve(async (req: Request) => {
+Deno.serve(withTelegramAuth(async (req: Request) => {
   // Настройка CORS
   const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
@@ -419,4 +424,4 @@ Deno.serve(async (req: Request) => {
       },
     );
   }
-});
+}));

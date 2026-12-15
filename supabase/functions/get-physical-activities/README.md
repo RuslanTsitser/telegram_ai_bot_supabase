@@ -52,7 +52,6 @@ curl -X GET "https://your-project.supabase.co/functions/v1/get-physical-activiti
           "calories": 350,
           "recommendation": "Отличная тренировка!",
           "has_image": true,
-          "image_url": "https://example.com/image.jpg",
           "created_at": "2024-01-15T10:30:00Z"
         }
       ],
@@ -97,7 +96,6 @@ curl -X GET "https://your-project.supabase.co/functions/v1/get-physical-activiti
 | `calories` | number | Сожжённые калории |
 | `recommendation` | string | Рекомендация |
 | `has_image` | boolean | Есть ли изображение |
-| `image_url` | string | URL изображения (если есть) |
 | `created_at` | string | Дата создания |
 
 ## Сводка по периоду
