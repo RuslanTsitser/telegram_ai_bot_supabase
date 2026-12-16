@@ -14,6 +14,7 @@
 - Функция `get-photo`: отдаёт фото владельцу, не раскрывая токен бота
 - Секрет `REQUIRE_TELEGRAM_AUTH`: при значении `true` запросы без подписи отклоняются
 - Секрет `ADMIN_API_KEY`: закрывает `load-users`, `load-analyses`, `load-profiles`, `load-stats`, `load-analytics` (заголовок `X-Admin-Key`)
+- Секрет `CRON_SECRET`: `send-reminders` запускается только расписанием, см. `scripts/sql/secure_send_reminders.sql`
 - SQL-скрипты `scripts/sql/clear_photo_links.sql` и `scripts/sql/close_public_access.sql`
 
 **Изменено:**

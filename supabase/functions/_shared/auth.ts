@@ -216,3 +216,9 @@ export function withAdminAuth(handler: Handler): Handler {
     );
   };
 }
+
+/** Проверяет секрет расписания. Без заданного CRON_SECRET никого не пускает. */
+export function hasCronSecret(req: Request): boolean {
+  const secret = Deno.env.get("CRON_SECRET");
+  return !!secret && safeEqual(req.headers.get("x-cron-secret") ?? "", secret);
+}

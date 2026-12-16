@@ -168,7 +168,7 @@ curl -X POST "https://your-project.supabase.co/functions/v1/load-user-stats" \
 ```bash
 curl -X POST "https://cmztehabpooymgggejgg.supabase.co/functions/v1/load-user-stats" \
   -H "Content-Type: application/json" \
-  -d '{"user_id": 747213289}' | jq .
+  -d '{"user_id": 123456789}' | jq .
 ```
 
 **Ответ:**
@@ -177,7 +177,7 @@ curl -X POST "https://cmztehabpooymgggejgg.supabase.co/functions/v1/load-user-st
 {
   "success": true,
   "data": {
-    "user_id": 747213289,
+    "user_id": 123456789,
     "total_analyses": 1000,
     "analyses_with_images": 604,
     "avg_daily_calories": 2212.8,

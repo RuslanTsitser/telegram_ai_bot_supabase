@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hasCronSecret } from "../_shared/auth.ts";
 
 // Инициализация Supabase клиента
 const supabase = createClient(
@@ -562,6 +563,11 @@ Deno.serve(async (req: Request) => {
   // Проверяем метод запроса
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
+  }
+
+  // Запускать рассылку может только расписание в базе
+  if (!hasCronSecret(req)) {
+    return new Response("Unauthorized", { status: 401 });
   }
 
   try {

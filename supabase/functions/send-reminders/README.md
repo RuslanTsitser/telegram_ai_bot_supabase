@@ -97,6 +97,9 @@ return timeSinceLastSent >= intervalMs;
 | `SUPABASE_URL` | URL проекта Supabase | ✅ |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service Role ключ | ✅ |
 | `PRODUCTION_BOT_TOKEN` | Токен Telegram бота | ✅ |
+| `CRON_SECRET` | Секрет расписания, приходит в заголовке `X-Cron-Secret` | ✅ |
+
+То же значение хранится в Vault под именем `cron_secret`. Настройка расписания: `scripts/sql/secure_send_reminders.sql`.
 
 ## Расписание (pg_cron)
 
@@ -138,7 +141,7 @@ SELECT net.http_post(
   url := 'https://your-project.supabase.co/functions/v1/send-reminders',
   headers := jsonb_build_object(
     'Content-Type', 'application/json',
-    'Authorization', 'Bearer YOUR_ANON_KEY'
+    'X-Cron-Secret', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_secret')
   ),
   body := '{}'::jsonb,
   timeout_milliseconds := 30000

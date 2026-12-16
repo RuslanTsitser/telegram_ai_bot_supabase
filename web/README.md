@@ -67,7 +67,7 @@ const response = await fetch(
       "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
     },
     body: JSON.stringify({
-      user_id: 747213289,
+      user_id: 123456789,
       platform: "web",
       event_type: "view_changed",
       properties: {

@@ -212,7 +212,7 @@ useEffect(() => {
 ```bash
 curl -X POST "https://cmztehabpooymgggejgg.supabase.co/functions/v1/load-daily-calories" \
   -H "Content-Type: application/json" \
-  -d '{"user_id": 747213289, "limit": 10}' | jq .
+  -d '{"user_id": 123456789, "limit": 10}' | jq .
 ```
 
 ### Проверка CORS
