@@ -12,19 +12,25 @@ export const INGREDIENTS_SCHEMA = {
     properties: {
       name: { type: "string" },
       mass: { type: "number" },
-      cooked_mass: { type: "number" },
+      // Порядок важен: состав модель подбирает к уже названному состоянию
       ...Object.fromEntries(NUTRIENTS.map((key) => [key, { type: "number" }])),
+      cooked_name: { type: "string" },
+      cooked_mass: { type: "number" },
     },
-    required: ["name", "mass", "cooked_mass", ...NUTRIENTS],
+    required: ["name", "mass", ...NUTRIENTS, "cooked_name", "cooked_mass"],
     additionalProperties: false,
   },
 };
 
 export const INGREDIENT_FIELDS = `Поля каждого продукта в ingredients:
-- name: короткое название готового продукта, без веса и без слов «сухой» и «сырой», например "Макароны варёные"
-- mass: вес в граммах (для напитков — миллилитры). Если пользователь назвал вес сухого или сырого продукта, запиши его без изменений. Если он не уточнил состояние, считай, что это вес готового
-- calories, protein, fats, saturated_fats, carbs, sugar, fiber: значения НА 100 Г продукта, а не на порцию, в том же состоянии, что и mass: для сухого веса — сухого продукта, для готового — готового
-- cooked_mass: вес этого же продукта в готовом блюде. Отличается от mass, только если mass — вес сухого или сырого. Из 100 г сухого получается: макароны 220 г, рис 280 г, гречка и бобовые 250 г. Из 100 г сырого мяса, птицы или рыбы — 75 г. В остальных случаях равен mass`;
+- name: короткое название без веса, в том состоянии, в котором указан вес: "Макароны сухие", если пользователь назвал вес сухих, "Куриная грудка сырая", если вес сырой. Если он не уточнил состояние, это готовый продукт
+- mass: вес в граммах (для напитков — миллилитры) именно этого продукта. Вес, который назвал пользователь, записывай без изменений
+- calories, protein, fats, saturated_fats, carbs, sugar, fiber: значения НА 100 Г продукта из name, а не на порцию. У сухих круп и макарон это 330–380 ккал, у варёных 90–160 ккал
+- cooked_name: название того же продукта в готовом блюде, например "Макароны варёные"
+- cooked_mass: его вес в готовом блюде. Из 100 г сухого получается: макароны 220 г, рис 280 г, гречка и бобовые 250 г. Из 100 г сырого мяса, птицы или рыбы — 75 г. Если продукт уже готовый, cooked_name равен name, а cooked_mass равен mass`;
+
+// В 100 г сухих круп, макарон и бобовых больше 300 ккал, в варёных меньше 180
+const MIN_DRY_CALORIES = 250;
 
 /**
  * Разбирает продукты из ответа модели. Вес сухих и сырых продуктов переводит
@@ -38,12 +44,18 @@ export function parseIngredients(value: unknown): Ingredient[] {
     // Малая разница и невозможные значения — не готовка, а ошибка модели
     if (!(ratio > 0.2 && ratio < 2) || Math.abs(ratio - 1) < 0.05) return item;
 
+    // Модель иногда даёт сухой вес, а состав — варёного: второй раз не делим
+    const isCookedValues = ratio < 1 &&
+      Number(item.calories) < MIN_DRY_CALORIES;
+    const scale = isCookedValues ? 1 : ratio;
+
     return {
       ...item,
+      name: item.cooked_name || item.name,
       mass: item.cooked_mass,
       raw_ratio: ratio,
       ...Object.fromEntries(
-        NUTRIENTS.map((key) => [key, Number(item[key]) * ratio]),
+        NUTRIENTS.map((key) => [key, Number(item[key]) * scale]),
       ),
     };
   }));

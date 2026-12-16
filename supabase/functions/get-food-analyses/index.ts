@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { withTelegramAuth } from "../_shared/auth.ts";
+import { loadAll } from "../_shared/loadAll.ts";
 
 // Интерфейсы для пагинации и группировки анализов еды
 interface PaginationOptions {
@@ -129,27 +130,26 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
 
     const timezone = profile?.timezone ?? "UTC";
 
-    // Строим запрос - выбираем только необходимые поля
-    let query = supabase
-      .from("food_analysis")
-      .select(
-        "id, description, mass, calories, protein, carbs, sugar, fats, saturated_fats, fiber, nutrition_score, recommendation, ingredients, has_image, created_at",
-      )
-      .eq("user_id", parseInt(telegramUserId))
-      .order("created_at", { ascending: false });
-
     // Фильтры по датам: start_date и end_date — даты в часовом поясе пользователя
-    if (startDate) {
-      const bounds = getDateBoundsInUTC(startDate, timezone);
-      query = query.gte("created_at", bounds.start);
-    }
-    if (endDate) {
-      const bounds = getDateBoundsInUTC(endDate, timezone);
-      query = query.lte("created_at", bounds.end);
-    }
+    const from = startDate && getDateBoundsInUTC(startDate, timezone).start;
+    const to = endDate && getDateBoundsInUTC(endDate, timezone).end;
 
     // Получаем все данные и всегда группируем
-    const { data: analyses, error } = await query;
+    const { data: analyses, error } = await loadAll((first, last) => {
+      let query = supabase
+        .from("food_analysis")
+        .select(
+          "id, description, mass, calories, protein, carbs, sugar, fats, saturated_fats, fiber, nutrition_score, recommendation, ingredients, has_image, created_at",
+        )
+        .eq("user_id", parseInt(telegramUserId));
+      if (from) query = query.gte("created_at", from);
+      if (to) query = query.lte("created_at", to);
+
+      return query
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(first, last);
+    });
 
     if (error) {
       throw error;

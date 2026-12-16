@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withTelegramAuth } from "../_shared/auth.ts";
+import { loadAll } from "../_shared/loadAll.ts";
 
 interface UserStats {
   user_id: number;
@@ -22,27 +23,6 @@ interface UserStats {
   avg_daily_water: number | null;
   current_streak: number;
   longest_streak: number;
-}
-
-const PAGE_SIZE = 1000;
-
-/** За один запрос база отдаёт не больше 1000 строк, поэтому читаем страницами. */
-async function loadAll<T>(
-  loadPage: (
-    from: number,
-    to: number,
-  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
-): Promise<{ data: T[] | null; error: { message: string } | null }> {
-  const rows: T[] = [];
-  while (true) {
-    const { data, error } = await loadPage(
-      rows.length,
-      rows.length + PAGE_SIZE - 1,
-    );
-    if (error) return { data: null, error };
-    rows.push(...(data ?? []));
-    if (!data || data.length < PAGE_SIZE) return { data: rows, error: null };
-  }
 }
 
 Deno.serve(withTelegramAuth(async (req: Request) => {
