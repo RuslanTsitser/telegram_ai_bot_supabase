@@ -1,3 +1,5 @@
+import { Ingredient } from "../utils/ingredients.ts";
+
 // Интерфейсы для базы данных
 
 export interface MessageRelationship {
@@ -23,6 +25,7 @@ export interface FoodAnalysisData {
   fiber: number;
   nutrition_score: number;
   recommendation: string;
+  ingredients: Ingredient[];
   has_image: boolean;
   image_file_id?: string;
   user_text: string;
@@ -80,6 +83,7 @@ export interface UserProfile {
   gender: number | null;
   birth_year: number | null;
   activity_level: number | null;
+  timezone: string | null;
   created_at: string;
   updated_at: string;
 }

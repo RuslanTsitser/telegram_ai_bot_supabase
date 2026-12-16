@@ -22,8 +22,8 @@ import {
 } from "../interfaces/Database.ts";
 import { replyWithAvailableSubscriptions } from "../telegram/subscriptionHandlers.ts";
 import { logEvent } from "../utils/analytics.ts";
-import { formatFoodAnalysisMessage } from "../utils/formatFoodAnalysisMessage.ts";
 import { I18n } from "../utils/i18n.ts";
+import { buildAnalysisReply } from "./buildAnalysisReply.ts";
 
 export async function handleFoodTextAnalysis(
   ctx: Context,
@@ -198,23 +198,18 @@ export async function handleFoodTextAnalysis(
       : null,
   );
 
-  const messageText = formatFoodAnalysisMessage(response, userLanguage);
-
-  // Создаем инлайн кнопки для оценки анализа
-  const replyMarkup = {
-    inline_keyboard: [
-      [
-        { text: i18n.t("analysis_like"), callback_data: "analysis_like" },
-        { text: i18n.t("analysis_dislike"), callback_data: "analysis_dislike" },
-      ],
-    ],
-  };
-
   let sentMessage;
   if (chatType === "private") {
-    sentMessage = await ctx.reply(messageText, {
-      reply_markup: replyMarkup,
+    const reply = await buildAnalysisReply({
+      supabase,
+      response,
+      language: userLanguage,
+      profile: userProfile,
+      message: ctx.message,
+      userId: ctx.from.id,
+      isEdit: false,
     });
+    sentMessage = await ctx.reply(reply.text, reply.options);
   }
 
   console.log("sentMessage food text", sentMessage);
@@ -279,6 +274,7 @@ export async function handleFoodTextAnalysis(
           fiber: response.fiber,
           nutrition_score: response.nutrition_score,
           recommendation: response.recommendation,
+          ingredients: response.ingredients,
           has_image: false,
           user_text: ctx.message.text,
         };

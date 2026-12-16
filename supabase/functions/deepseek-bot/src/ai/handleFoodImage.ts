@@ -1,7 +1,46 @@
-import { FoodAnalysis } from "../interfaces/FoodAnalysis.ts";
+import { CONFIDENCE_LEVELS, FoodAnalysis } from "../interfaces/FoodAnalysis.ts";
 import { getFoodImagePrompt } from "../prompts/foodImagePrompt.ts";
 import { getImageUrlFromTelegram } from "../telegram/getImageUrlFromTelegram.ts";
 import { createI18n } from "../utils/i18n.ts";
+import { sanitizeIngredients, sumIngredients } from "../utils/ingredients.ts";
+import { askModel } from "./askModel.ts";
+import { INGREDIENTS_SCHEMA, normalizeScore } from "./ingredients.ts";
+
+const ANALYSIS_SCHEMA = {
+  type: "object",
+  properties: {
+    content_type: { type: "string", enum: ["food", "activity"] },
+    description: { type: "string" },
+    ingredients: INGREDIENTS_SCHEMA,
+    burned_calories: { type: "number" },
+    nutrition_score: { type: "integer" },
+    recommendation: { type: "string" },
+    confidence: { type: "string", enum: CONFIDENCE_LEVELS },
+    accuracy_tip: { type: "string" },
+  },
+  required: [
+    "content_type",
+    "description",
+    "ingredients",
+    "burned_calories",
+    "nutrition_score",
+    "recommendation",
+    "confidence",
+    "accuracy_tip",
+  ],
+  additionalProperties: false,
+};
+
+function failedAnalysis(error: string): FoodAnalysis {
+  return {
+    description: "",
+    ...sumIngredients([]),
+    nutrition_score: 0,
+    recommendation: "",
+    ingredients: [],
+    error,
+  };
+}
 
 export async function handleFoodImage(
   fileId: string | null,
@@ -15,134 +54,59 @@ export async function handleFoodImage(
     birth_year: number | null;
   } | null,
 ): Promise<FoodAnalysis> {
+  const i18n = createI18n(languageCode);
+
   try {
-    console.log("handleFoodImage", fileId, userText);
-
-    const i18n = createI18n(languageCode);
-    let imageContent = null;
-
-    if (fileId) {
-      // Get file path from Telegram
-      const imageUrl = await getImageUrlFromTelegram(fileId, botToken);
-
-      if (imageUrl === null) {
-        return {
-          description: "",
-          mass: 0,
-          calories: 0,
-          protein: 0,
-          carbs: 0,
-          sugar: 0,
-          fats: 0,
-          saturated_fats: 0,
-          fiber: 0,
-          nutrition_score: 0,
-          recommendation: "",
-          error: i18n.t("image_get_error"),
-        };
-      }
-
-      imageContent = {
-        type: "image_url",
-        image_url: {
-          url: imageUrl,
-        },
-      };
+    const imageUrl = fileId
+      ? await getImageUrlFromTelegram(fileId, botToken)
+      : null;
+    if (fileId && !imageUrl) {
+      return failedAnalysis(i18n.t("image_get_error"));
     }
 
-    const systemPrompt = getFoodImagePrompt(languageCode, userProfile);
+    const answer = await askModel(
+      getFoodImagePrompt(languageCode, userProfile),
+      [
+        { type: "text", text: userText || i18n.t("image_default_prompt") },
+        ...(imageUrl
+          ? [{ type: "image_url" as const, image_url: { url: imageUrl } }]
+          : []),
+      ],
+      ANALYSIS_SCHEMA,
+    );
+    const description = String(answer.description ?? "").trim();
 
-    const messages = [
-      {
-        role: "system",
-        content: systemPrompt,
-      },
-      {
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: userText || i18n.t("image_default_prompt"),
-          },
-          ...(imageContent ? [imageContent] : []),
-        ],
-      },
-    ];
-
-    const response = await fetch("https://api.piapi.ai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${Deno.env.get("PIAPI_KEY")}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages,
-        temperature: 0.7,
-      }),
-    });
-
-    const data = await response.json();
-    console.log("data", data);
-    const content = data.choices?.[0]?.message?.content;
-
-    if (!content) {
+    if (answer.content_type === "activity") {
       return {
-        description: "",
-        mass: 0,
-        calories: 0,
-        protein: 0,
-        carbs: 0,
-        sugar: 0,
-        fats: 0,
-        saturated_fats: 0,
-        fiber: 0,
+        content_type: "activity",
+        description,
+        ...sumIngredients([]),
+        calories: Math.max(Math.round(Number(answer.burned_calories) || 0), 0),
         nutrition_score: 0,
         recommendation: "",
-        error: i18n.t("server_response_error"),
+        ingredients: [],
       };
     }
 
-    try {
-      // Clean up the response by removing markdown code block markers
-      const cleanedContent = content.replace(/```json\n?|\n?```/g, "").trim();
-      // Try to parse the response as JSON to validate it
-      const jsonResponse = JSON.parse(cleanedContent);
-      return jsonResponse;
-    } catch (e) {
-      console.error("Error parsing JSON:", e);
-      // If parsing fails, return an error
-      return {
-        description: "",
-        mass: 0,
-        calories: 0,
-        protein: 0,
-        carbs: 0,
-        sugar: 0,
-        fats: 0,
-        saturated_fats: 0,
-        fiber: 0,
-        nutrition_score: 0,
-        recommendation: "",
-        error: i18n.t("response_processing_error"),
-      };
+    const ingredients = sanitizeIngredients(answer.ingredients);
+    if (ingredients.length === 0) {
+      return failedAnalysis(i18n.t("food_not_found"));
     }
+
+    return {
+      content_type: "food",
+      description: description || ingredients.map((i) => i.name).join(", "),
+      ...sumIngredients(ingredients),
+      nutrition_score: normalizeScore(answer.nutrition_score),
+      recommendation: String(answer.recommendation ?? ""),
+      confidence: CONFIDENCE_LEVELS.find((level) =>
+        level === answer.confidence
+      ),
+      accuracy_tip: String(answer.accuracy_tip ?? "").trim(),
+      ingredients,
+    };
   } catch (error) {
     console.error("Error processing food image:", error);
-    const i18n = createI18n(languageCode);
-    return {
-      description: "",
-      mass: 0,
-      calories: 0,
-      protein: 0,
-      carbs: 0,
-      sugar: 0,
-      fats: 0,
-      saturated_fats: 0,
-      fiber: 0,
-      nutrition_score: 0,
-      recommendation: "",
-      error: i18n.t("response_processing_error"),
-    };
+    return failedAnalysis(i18n.t("response_processing_error"));
   }
 }

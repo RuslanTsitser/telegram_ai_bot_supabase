@@ -1,4 +1,17 @@
 
+/** Продукт блюда. Всё, кроме веса, указано на 100 г. */
+export interface Ingredient {
+  name: string;
+  mass: number;
+  calories: number;
+  protein: number;
+  fats: number;
+  saturated_fats: number;
+  carbs: number;
+  sugar: number;
+  fiber: number;
+}
+
 export interface Analysis {
   id: string;
   description: string;
@@ -6,7 +19,11 @@ export interface Analysis {
   calories: number;
   protein: number;
   carbs: number;
+  sugar: number | null;
   fats: number;
+  saturated_fats: number | null;
+  fiber: number | null;
+  ingredients: Ingredient[] | null;
   nutrition_score: number;
   recommendation: string;
   has_image: boolean;

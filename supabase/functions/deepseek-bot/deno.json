@@ -1,3 +1,5 @@
 {
-  "imports": {}
+  "imports": {
+    "https://cdn.skypack.dev/debug@4.3.4": "https://esm.sh/debug@4.3.4"
+  }
 }

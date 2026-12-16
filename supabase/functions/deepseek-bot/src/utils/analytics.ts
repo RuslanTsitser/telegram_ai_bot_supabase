@@ -20,7 +20,8 @@ export type EventType =
   | "profile_updated"
   | "support_mode_activated"
   | "water_intake_recorded"
-  | "analysis_feedback";
+  | "analysis_feedback"
+  | "analysis_deleted";
 
 export interface EventProperties {
   [key: string]: string | number | boolean | null | undefined;

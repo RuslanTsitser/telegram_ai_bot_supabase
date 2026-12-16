@@ -55,7 +55,10 @@ curl -X GET "https://your-project.supabase.co/functions/v1/get-food-analyses?tel
           "calories": 78,
           "protein": 0.4,
           "carbs": 20.6,
+          "sugar": 15.6,
           "fats": 0.2,
+          "saturated_fats": 0.1,
+          "fiber": 3.6,
           "nutrition_score": 8.5,
           "recommendation": "Отличный выбор!",
           "has_image": true,
@@ -108,9 +111,13 @@ curl -X GET "https://your-project.supabase.co/functions/v1/get-food-analyses?tel
 | `calories` | number | Калории |
 | `protein` | number | Белки (г) |
 | `carbs` | number | Углеводы (г) |
+| `sugar` | number | Сахар (г) |
 | `fats` | number | Жиры (г) |
+| `saturated_fats` | number | Насыщенные жиры (г) |
+| `fiber` | number | Клетчатка (г) |
 | `nutrition_score` | number | Оценка питательности (0-10) |
 | `recommendation` | string | Рекомендация |
+| `ingredients` | array \| null | Продукты: название, вес и пищевая ценность на 100 г. У старых записей `null` |
 | `has_image` | boolean | Есть ли изображение |
 
 | `created_at` | string | Дата создания |

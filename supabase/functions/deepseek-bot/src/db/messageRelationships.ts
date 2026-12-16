@@ -79,6 +79,28 @@ export async function releaseMessageClaim(
   }
 }
 
+/** Сообщение пользователя, на которое ответил бот. */
+export async function getUserMessageId(
+  supabase: SupabaseClient,
+  botMessageId: number,
+  chatId: number,
+  botId: string,
+): Promise<number | null> {
+  const { data, error } = await supabase
+    .from("message_relationships")
+    .select("user_message_id")
+    .eq("bot_message_id", botMessageId)
+    .eq("chat_id", chatId)
+    .eq("bot_id", botId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error finding user message:", error);
+    return null;
+  }
+  return data?.user_message_id ?? null;
+}
+
 export async function getBotMessageId(
   supabase: SupabaseClient,
   userMessageId: number,

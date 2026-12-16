@@ -6,6 +6,10 @@ export interface BotConfig {
   supportDiscussionGroupId?: number; // ID группы обсуждений для канала (опционально)
 }
 
+/** Адрес мини-приложения для кнопок под сообщениями. */
+export const WEB_APP_URL = Deno.env.get("WEB_APP_URL") ||
+  "https://food-analyze-bot.vercel.app";
+
 export const BOT_CONFIGS: Record<string, BotConfig> = {
   "deepseek": {
     id: "deepseek",

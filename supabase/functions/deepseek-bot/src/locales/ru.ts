@@ -134,23 +134,26 @@ export const ru = {
   kcal: "ккал",
 
   // Форматирование анализа еды
-  food_description_emoji: "🍽 ",
-  nutrition_title: "📊 Питательная ценность:",
-  estimated_weight: "• Примерный вес: ",
-  calories: "• Калории: ",
-  protein: "• Белки: ",
-  fats: "• Жиры: ",
-  saturated_fats: "  - Насыщенные: ",
-  carbs: "• Углеводы: ",
-  sugar: "  - Сахар: ",
-  fiber: "• Клетчатка: ",
-  nutrition_score: "⭐ Оценка питательности: ",
-  nutrition_score_max: "/10",
-  recommendations: "💡 Рекомендации:",
-
-  // Форматирование анализа активности
-  activity_description_emoji: "🏃 ",
-  calories_burned: "🔥 Потрачено калорий: ",
+  portion: "порция {mass} г",
+  macros: "Белки {protein} г, жиры {fats} г, углеводы {carbs} г",
+  day_calories: "Сегодня: {calories} ккал",
+  day_calories_of_goal: "Сегодня: {calories} из {goal} ккал",
+  analysis_edit_hint:
+    "Неточно? Исправьте своё сообщение или подпись к фото, и я пересчитаю.",
+  confidence_high: "Точность высокая",
+  confidence_medium: "Точность средняя",
+  confidence_low: "Точность низкая",
+  food_edit_hint: "Неточно? Нажмите «Исправить» или измените своё сообщение.",
+  food_not_found:
+    "Не нашёл здесь еды. Пришлите фото блюда или опишите его текстом.",
+  calories_burned: "Потрачено {calories}",
+  analysis_edit: "Исправить",
+  analysis_delete: "Удалить",
+  analysis_delete_confirm: "Да, удалить",
+  analysis_delete_cancel: "Отмена",
+  open_diary: "Открыть дневник",
+  analysis_deleted: "Запись удалена",
+  analysis_delete_error: "Не получилось удалить запись. Попробуйте ещё раз.",
 
   // Onboarding
   onboarding_welcome: "👋 Привет! Я бот для анализа питания.",
@@ -238,8 +241,4 @@ export const ru = {
   water_glass: "Стакан",
   water_recorded: "✅ Запись добавлена",
   water_error: "❌ Ошибка при записи воды",
-
-  // Оценка анализа
-  analysis_like: "👍 Лайк",
-  analysis_dislike: "👎 Дизлайк",
 } as const;

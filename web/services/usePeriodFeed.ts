@@ -61,6 +61,16 @@ export const usePeriodFeed = <T extends { id: string }>(
         });
     }, []);
 
+    const updateItem = useCallback((updated: T) => {
+        setFeed(prev => prev && {
+            ...prev,
+            periods: prev.periods.map(p => ({
+                ...p,
+                items: p.items.map(item => item.id === updated.id ? updated : item),
+            })),
+        });
+    }, []);
+
     const periods = feed?.periods ?? [];
     // После удаления последней записи период исчезает, и индекс может выйти за край
     const safeIndex = Math.min(index, Math.max(0, periods.length - 1));
@@ -74,5 +84,6 @@ export const usePeriodFeed = <T extends { id: string }>(
         goOlder: safeIndex < periods.length - 1 ? () => setIndex(safeIndex + 1) : undefined,
         goNewer: safeIndex > 0 ? () => setIndex(safeIndex - 1) : undefined,
         removeItem,
+        updateItem,
     };
 };

@@ -24,9 +24,10 @@ import {
   handleTrialSubscription,
 } from "../telegram/subscriptionHandlers.ts";
 import { logEvent } from "../utils/analytics.ts";
-import { formatFoodAnalysisMessage } from "../utils/formatFoodAnalysisMessage.ts";
 import { createI18n } from "../utils/i18n.ts";
 import { selectOptimalPhoto } from "../utils/selectOptimalPhoto.ts";
+import { editAnalysisReply, handleAnalysisDelete } from "./analysisReply.ts";
+import { buildAnalysisReply } from "./buildAnalysisReply.ts";
 import { handleCommand } from "./handleCommands.ts";
 import { handleFoodImageAnalysis } from "./handleFoodImageAnalysis.ts";
 import { handleFoodTextAnalysis } from "./handleFoodTextAnalysis.ts";
@@ -278,7 +279,12 @@ export function setupBotHandlers(
       return;
     }
 
-    // Обработка кнопок оценки анализа (лайк/дизлайк)
+    // Удаление записи кнопкой под анализом
+    if (await handleAnalysisDelete(ctx, config, supabase, i18n)) {
+      return;
+    }
+
+    // Кнопки лайк/дизлайк остались под старыми сообщениями
     if (
       ctx.callbackQuery.data === "analysis_like" ||
       ctx.callbackQuery.data === "analysis_dislike"
@@ -433,9 +439,8 @@ export function setupBotHandlers(
     // Обрабатываем пользователя при каждом сообщении
     await upsertUser(ctx, supabase);
 
-    // Получаем язык пользователя и создаем i18n экземпляр
+    // Получаем язык пользователя
     const _userLanguage = await getUserLanguage(supabase, ctx.from.id);
-    const _i18n = createI18n(_userLanguage);
 
     // Handle edited photo caption
     if (edited.photo) {
@@ -466,21 +471,6 @@ export function setupBotHandlers(
           : null,
       );
 
-      const messageText = formatFoodAnalysisMessage(response, _userLanguage);
-
-      // Создаем инлайн кнопки для оценки анализа
-      const replyMarkup = {
-        inline_keyboard: [
-          [
-            { text: _i18n.t("analysis_like"), callback_data: "analysis_like" },
-            {
-              text: _i18n.t("analysis_dislike"),
-              callback_data: "analysis_dislike",
-            },
-          ],
-        ],
-      };
-
       const { data } = await getBotMessageId(
         supabase,
         edited.message_id,
@@ -489,13 +479,20 @@ export function setupBotHandlers(
       );
 
       if (data?.bot_message_id) {
-        await ctx.api.editMessageText(
+        const reply = await buildAnalysisReply({
+          supabase,
+          response,
+          language: _userLanguage,
+          profile: userProfile,
+          message: edited,
+          userId: edited.from.id,
+          isEdit: true,
+        });
+        await editAnalysisReply(
+          ctx,
           edited.chat.id,
           data.bot_message_id,
-          messageText,
-          {
-            reply_markup: replyMarkup,
-          },
+          reply,
         );
 
         // Update or insert analysis data (food or activity)
@@ -533,6 +530,7 @@ export function setupBotHandlers(
               fiber: response.fiber,
               nutrition_score: response.nutrition_score,
               recommendation: response.recommendation,
+              ingredients: response.ingredients,
               image_file_id: optimalPhoto.file_id,
               user_text: caption,
               has_image: true,
@@ -562,21 +560,6 @@ export function setupBotHandlers(
           : null,
       );
 
-      const messageText = formatFoodAnalysisMessage(response, _userLanguage);
-
-      // Создаем инлайн кнопки для оценки анализа
-      const replyMarkup = {
-        inline_keyboard: [
-          [
-            { text: _i18n.t("analysis_like"), callback_data: "analysis_like" },
-            {
-              text: _i18n.t("analysis_dislike"),
-              callback_data: "analysis_dislike",
-            },
-          ],
-        ],
-      };
-
       const { data } = await getBotMessageId(
         supabase,
         edited.message_id,
@@ -585,13 +568,20 @@ export function setupBotHandlers(
       );
 
       if (data?.bot_message_id) {
-        await ctx.api.editMessageText(
+        const reply = await buildAnalysisReply({
+          supabase,
+          response,
+          language: _userLanguage,
+          profile: userProfile,
+          message: edited,
+          userId: edited.from.id,
+          isEdit: true,
+        });
+        await editAnalysisReply(
+          ctx,
           edited.chat.id,
           data.bot_message_id,
-          messageText,
-          {
-            reply_markup: replyMarkup,
-          },
+          reply,
         );
 
         // Update or insert analysis data (food or activity)
@@ -628,6 +618,7 @@ export function setupBotHandlers(
               fiber: response.fiber,
               nutrition_score: response.nutrition_score,
               recommendation: response.recommendation,
+              ingredients: response.ingredients,
               user_text: edited.text || "",
               has_image: false,
             };

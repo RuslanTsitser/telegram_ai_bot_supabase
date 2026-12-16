@@ -132,6 +132,33 @@ main {
     gap: 8px;
 }
 
+.controls.tight {
+    gap: 0;
+}
+
+.mass {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.mass input[type="number"].field {
+    width: 64px;
+}
+
+.add-product {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 20px;
+}
+
+.add-product .field {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+}
+
 .thumbnail {
     width: 48px;
     height: 48px;

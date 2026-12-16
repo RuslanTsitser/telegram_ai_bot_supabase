@@ -1,5 +1,5 @@
 
-import { FoodAnalysesResponse, ApiError, FetchParams, UserProfile, UserStats, Analysis, GroupBy, Reminder, WaterIntake, PhysicalActivitiesResponse, PhysicalActivity } from '../types';
+import { FoodAnalysesResponse, ApiError, FetchParams, UserProfile, UserStats, Analysis, Ingredient, GroupBy, Reminder, WaterIntake, PhysicalActivitiesResponse, PhysicalActivity } from '../types';
 
 const API_BASE_URL = 'https://cmztehabpooymgggejgg.supabase.co/functions/v1';
 
@@ -161,6 +161,31 @@ export const deleteFoodAnalysis = async (analysis_id: string, telegram_user_id: 
 
     return data;
 };
+
+
+const editFoodAnalysis = async (query: string, init?: RequestInit) => {
+    const response = await apiFetch(`${API_BASE_URL}/edit-food-analysis${query}`, init && {
+        ...init,
+        headers: { 'Content-Type': 'application/json' },
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to edit analysis.');
+    }
+    return data.data;
+};
+
+/** Запись, созданная по сообщению пользователя в чате с ботом. */
+export const fetchAnalysisByMessage = (message_id: string): Promise<Analysis> =>
+    editFoodAnalysis(`?${new URLSearchParams({ message_id })}`);
+
+/** Пищевая ценность продуктов по тексту: «масло 10 г». */
+export const estimateIngredients = (text: string): Promise<Ingredient[]> =>
+    editFoodAnalysis('', { method: 'POST', body: JSON.stringify({ text }) });
+
+/** Сохраняет состав и обновляет сообщение бота в чате. */
+export const saveIngredients = (analysis_id: string, description: string, ingredients: Ingredient[]): Promise<Analysis> =>
+    editFoodAnalysis('', { method: 'PUT', body: JSON.stringify({ analysis_id, description, ingredients }) });
 
 
 export const deletePhysicalActivity = async (activity_id: string, telegram_user_id: string): Promise<{ success: boolean, message: string, deleted_activity: Partial<PhysicalActivity> }> => {

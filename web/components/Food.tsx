@@ -1,11 +1,12 @@
-import React, { useCallback, useContext } from 'react';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
 import { Cell, Progress, Section } from '@telegram-apps/telegram-ui';
 import { useAnalytics } from '../analytics/AnalyticsContext';
 import { LocalizationContext } from '../i18n/LocalizationContext';
-import { deleteFoodAnalysis, fetchFoodAnalyses } from '../services/api';
+import { deleteFoodAnalysis, fetchAnalysisByMessage, fetchFoodAnalyses } from '../services/api';
 import { Analysis, Goals, GroupBy } from '../types';
 import { dayKey, formatNumber } from '../utils/format';
-import { GoalHeader } from './common';
+import { GoalHeader, Loader } from './common';
+import { FoodDetails } from './FoodDetails';
 import { Records } from './Records';
 
 interface FoodProps {
@@ -16,11 +17,26 @@ interface FoodProps {
     timezone?: string;
 }
 
+// Кнопка «Исправить» в чате открывает приложение с номером сообщения
+const openedMessageId = new URLSearchParams(window.location.search).get('message');
+
 const MACROS = ['protein', 'carbs', 'fats'] as const;
 
 export const Food: React.FC<FoodProps> = ({ userId, active, goals, isProfileComplete, timezone }) => {
     const { t, language } = useContext(LocalizationContext);
     const { logEvent } = useAnalytics();
+
+    const [initialItem, setInitialItem] = useState<Analysis | null>(null);
+    const [opening, setOpening] = useState(openedMessageId !== null);
+
+    useEffect(() => {
+        if (!openedMessageId) return;
+        fetchAnalysisByMessage(openedMessageId)
+            .then(setInitialItem)
+            // Запись могли удалить: тогда показываем дневник
+            .catch(error => console.error(error))
+            .finally(() => setOpening(false));
+    }, []);
 
     const load = useCallback(async (groupBy: GroupBy, page: number) => {
         const result = await fetchFoodAnalyses({ telegram_user_id: userId, group_by: groupBy, page, timezone });
@@ -65,6 +81,8 @@ export const Food: React.FC<FoodProps> = ({ userId, active, goals, isProfileComp
         );
     };
 
+    if (opening) return <Loader />;
+
     return (
         <Records<Analysis>
             type="food"
@@ -77,13 +95,8 @@ export const Food: React.FC<FoodProps> = ({ userId, active, goals, isProfileComp
             emptyTitle={t('noData')}
             emptyHint={t('noDataHint')}
             renderSummary={renderSummary}
-            renderDetails={item => [
-                ...MACROS.map(key => (
-                    <Cell key={key} after={`${formatNumber(Number(item[key]), language, 1)} ${t('g')}`}>{t(key)}</Cell>
-                )),
-                <Cell key="mass" after={`${formatNumber(Number(item.mass), language)} ${t('g')}`}>{t('mass')}</Cell>,
-                <Cell key="score" after={`${formatNumber(Number(item.nutrition_score), language, 1)} / 10`}>{t('score')}</Cell>,
-            ]}
+            initialItem={initialItem}
+            renderDetails={(item, actions) => <FoodDetails key={item.id} item={item} {...actions} />}
         />
     );
 };

@@ -131,23 +131,26 @@ export const en = {
   kcal: "kcal",
 
   // Food analysis formatting
-  food_description_emoji: "🍽 ",
-  nutrition_title: "📊 Nutritional value:",
-  estimated_weight: "• Estimated weight: ",
-  calories: "• Calories: ",
-  protein: "• Protein: ",
-  fats: "• Fats: ",
-  saturated_fats: "  - Saturated: ",
-  carbs: "• Carbohydrates: ",
-  sugar: "  - Sugar: ",
-  fiber: "• Fiber: ",
-  nutrition_score: "⭐ Nutrition score: ",
-  nutrition_score_max: "/10",
-  recommendations: "💡 Recommendations:",
-
-  // Activity analysis formatting
-  activity_description_emoji: "🏃 ",
-  calories_burned: "🔥 Calories burned: ",
+  portion: "{mass} g portion",
+  macros: "Protein {protein} g, fat {fats} g, carbs {carbs} g",
+  day_calories: "Today: {calories} kcal",
+  day_calories_of_goal: "Today: {calories} of {goal} kcal",
+  analysis_edit_hint:
+    "Not quite right? Edit your message or photo caption and I'll recalculate.",
+  confidence_high: "High accuracy",
+  confidence_medium: "Medium accuracy",
+  confidence_low: "Low accuracy",
+  food_edit_hint: "Not quite right? Tap Edit or change your message.",
+  food_not_found:
+    "I couldn't find any food here. Send a photo of your meal or describe it in text.",
+  calories_burned: "Burned {calories}",
+  analysis_edit: "Edit",
+  analysis_delete: "Delete",
+  analysis_delete_confirm: "Yes, delete",
+  analysis_delete_cancel: "Cancel",
+  open_diary: "Open diary",
+  analysis_deleted: "Entry deleted",
+  analysis_delete_error: "Could not delete the entry. Please try again.",
 
   // Onboarding
   onboarding_welcome: "👋 Hello! I'm a nutrition analysis bot.",
@@ -227,8 +230,4 @@ export const en = {
   water_glass: "Glass",
   water_recorded: "✅ Record added",
   water_error: "❌ Error recording water",
-
-  // Analysis feedback
-  analysis_like: "👍 Like",
-  analysis_dislike: "👎 Dislike",
 } as const;

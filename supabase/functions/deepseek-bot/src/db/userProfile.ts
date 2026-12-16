@@ -93,7 +93,7 @@ export function calculateBMR(
     ? (10 * weightKg) + (6.25 * heightCm) - (5 * age) + 5
     : (10 * weightKg) + (6.25 * heightCm) - (5 * age) - 161;
 
-  return Math.round(baseBMR);
+  return baseBMR;
 }
 
 // Получение множителя активности

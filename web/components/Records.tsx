@@ -1,4 +1,4 @@
-import React, { useContext, useRef, useState } from 'react';
+import React, { useCallback, useContext, useRef, useState } from 'react';
 import { Cell, List, Placeholder, Section } from '@telegram-apps/telegram-ui';
 import { LocalizationContext } from '../i18n/LocalizationContext';
 import { confirmAction, haptic, useBackButton } from '../services/telegram';
@@ -18,6 +18,11 @@ export interface RecordItem {
     created_at: string;
 }
 
+export interface DetailsActions<T> {
+    onSaved: (item: T) => void;
+    onChanged: (isChanged: boolean) => void;
+}
+
 interface RecordsProps<T extends RecordItem> {
     type: 'food' | 'activity';
     active: boolean;
@@ -29,17 +34,20 @@ interface RecordsProps<T extends RecordItem> {
     emptyTitle: string;
     emptyHint: string;
     renderSummary: (items: T[], groupBy: GroupBy) => React.ReactNode;
-    renderDetails?: (item: T) => React.ReactNode;
+    /** Заменяет строку с калориями на экране записи. */
+    renderDetails?: (item: T, actions: DetailsActions<T>) => React.ReactNode;
+    /** Запись, которую нужно открыть сразу. */
+    initialItem?: T | null;
 }
 
 /** Записи по периодам: сводка, список и экран записи. Общий для еды и активностей. */
 export const Records = <T extends RecordItem>({
-    type, active, timezone, load, remove, onRemoved, listTitle, emptyTitle, emptyHint, renderSummary, renderDetails,
+    type, active, timezone, load, remove, onRemoved, listTitle, emptyTitle, emptyHint, renderSummary, renderDetails, initialItem,
 }: RecordsProps<T>) => {
     const { t, language } = useContext(LocalizationContext);
     const { logEvent } = useAnalytics();
     const feed = usePeriodFeed(load);
-    const [selected, setSelected] = useState<T | null>(null);
+    const [selected, setSelected] = useState<T | null>(initialItem ?? null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string | null>(null);
     const listScroll = useRef(0);
@@ -50,11 +58,23 @@ export const Records = <T extends RecordItem>({
         setSelected(item);
         requestAnimationFrame(() => window.scrollTo(0, 0));
     };
+    const { updateItem } = feed;
+    const hasChanges = useRef(false);
+    const onChanged = useCallback((isChanged: boolean) => { hasChanges.current = isChanged; }, []);
+    const onSaved = useCallback((item: T) => {
+        setSelected(item);
+        updateItem(item);
+    }, [updateItem]);
+
     const close = () => {
+        hasChanges.current = false;
         setSelected(null);
         requestAnimationFrame(() => window.scrollTo(0, listScroll.current));
     };
-    useBackButton(active && selected !== null, close);
+    useBackButton(active && selected !== null, async () => {
+        if (hasChanges.current && !await confirmAction(t('discardConfirm'))) return;
+        close();
+    });
 
     const handleDelete = async (item: T) => {
         if (!await confirmAction(`${t('deleteConfirm')}\n${item.description}`)) return;
@@ -83,9 +103,9 @@ export const Records = <T extends RecordItem>({
                 <Section>
                     {selected.has_image && <Photo id={selected.id} type={type} alt="" className="photo" />}
                     <Cell multiline subtitle={time(selected)}>{selected.description}</Cell>
-                    <Cell after={calories(selected)}>{t('calories')}</Cell>
-                    {renderDetails?.(selected)}
+                    {!renderDetails && <Cell after={calories(selected)}>{t('calories')}</Cell>}
                 </Section>
+                {renderDetails?.(selected, { onSaved, onChanged })}
                 {selected.recommendation && (
                     <Section header={t('recommendation')}>
                         <p className="text">{selected.recommendation}</p>

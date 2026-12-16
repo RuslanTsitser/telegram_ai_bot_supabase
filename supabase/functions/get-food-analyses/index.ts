@@ -40,9 +40,13 @@ interface FoodAnalysisData {
   calories: number;
   protein: number;
   carbs: number;
+  sugar: number;
   fats: number;
+  saturated_fats: number;
+  fiber: number;
   nutrition_score: number;
   recommendation: string;
+  ingredients: unknown[] | null;
   has_image: boolean;
   created_at: string;
 }
@@ -129,7 +133,7 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
     let query = supabase
       .from("food_analysis")
       .select(
-        "id, description, mass, calories, protein, carbs, fats, nutrition_score, recommendation, has_image, created_at",
+        "id, description, mass, calories, protein, carbs, sugar, fats, saturated_fats, fiber, nutrition_score, recommendation, ingredients, has_image, created_at",
       )
       .eq("user_id", parseInt(telegramUserId))
       .order("created_at", { ascending: false });
