@@ -3,6 +3,8 @@
 export interface Ingredient {
   name: string;
   mass: number;
+  /** Доля веса до готовки. Есть, если пользователь назвал вес сухого или сырого продукта. */
+  raw_ratio?: number;
   calories: number;
   protein: number;
   fats: number;
@@ -24,7 +26,6 @@ export interface Analysis {
   saturated_fats: number | null;
   fiber: number | null;
   ingredients: Ingredient[] | null;
-  nutrition_score: number;
   recommendation: string;
   has_image: boolean;
   created_at: string;
@@ -160,7 +161,8 @@ export interface UserStats {
   avg_protein: number | null;
   avg_carbs: number | null;
   avg_fats: number | null;
-  avg_nutrition_score: number | null;
+  /** Калории по дням, в которых есть записи. */
+  daily_calories: Record<string, number>;
   avg_daily_calories: number | null;
   avg_daily_protein: number | null;
   avg_daily_carbs: number | null;
@@ -209,6 +211,7 @@ interface TelegramWebApp {
     setHeaderColor: (color: string) => void;
     setBackgroundColor: (color: string) => void;
     setBottomBarColor: (color: string) => void;
+    disableVerticalSwipes: () => void;
     showConfirm: (message: string, callback: (confirmed: boolean) => void) => void;
     BackButton: {
         show: () => void;

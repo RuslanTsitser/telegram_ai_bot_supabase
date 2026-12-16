@@ -63,6 +63,7 @@ curl -X POST "https://your-project.supabase.co/functions/v1/load-user-stats" \
 | `total_analyses` | number | Общее количество анализов пользователя |
 | `analyses_with_images` | number | Количество анализов с изображениями |
 | `avg_daily_calories` | number \| null | Среднесуточное количество калорий (округлено до 1 знака) |
+| `daily_calories` | object | Калории по дням `{"2026-12-16": 1830}` в часовом поясе пользователя |
 | `avg_daily_protein` | number \| null | Среднесуточное количество белков в граммах (округлено до 1 знака) |
 | `avg_daily_carbs` | number \| null | Среднесуточное количество углеводов в граммах (округлено до 1 знака) |
 | `avg_daily_fats` | number \| null | Среднесуточное количество жиров в граммах (округлено до 1 знака) |

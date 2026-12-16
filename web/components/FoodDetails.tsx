@@ -103,7 +103,11 @@ export const FoodDetails: React.FC<FoodDetailsProps> = ({ item, onSaved, onChang
                     <Cell
                         key={ingredient.key}
                         multiline
-                        subtitle={`${formatNumber(ingredient.calories * ingredient.mass / 100, language)} ${t('kcal')}`}
+                        subtitle={[
+                            `${formatNumber(ingredient.calories * ingredient.mass / 100, language)} ${t('kcal')}`,
+                            ingredient.raw_ratio
+                                && `${t('beforeCooking')} ${formatNumber(ingredient.mass * ingredient.raw_ratio, language)} ${t('g')}`,
+                        ].filter(Boolean).join(', ')}
                         after={
                             <div className="controls tight">
                                 <label className="mass">
@@ -167,9 +171,6 @@ export const FoodDetails: React.FC<FoodDetailsProps> = ({ item, onSaved, onChang
                     </Cell>
                 ))}
                 <Cell after={`${formatNumber(Number(totals.mass), language)} ${t('g')}`}>{t('mass')}</Cell>
-                {!isChanged && (
-                    <Cell after={`${formatNumber(Number(item.nutrition_score), language, 1)} / 10`}>{t('score')}</Cell>
-                )}
             </Section>
         </>
     );

@@ -3,10 +3,18 @@ import { Cell, List, Section } from '@telegram-apps/telegram-ui';
 import { LocalizationContext } from '../i18n/LocalizationContext';
 import { fetchUserStats } from '../services/api';
 import { Goals, UserStats } from '../types';
-import { formatNumber } from '../utils/format';
+import { dayKey, formatNumber } from '../utils/format';
+import { countDaysInGoal } from '../utils/nutritionCalculator';
 import { ErrorMessage, Loader } from './common';
 
-export const Stats: React.FC<{ userId: string; goals: Goals }> = ({ userId, goals }) => {
+interface StatsProps {
+    userId: string;
+    goals: Goals;
+    isProfileComplete: boolean;
+    timezone?: string;
+}
+
+export const Stats: React.FC<StatsProps> = ({ userId, goals, isProfileComplete, timezone }) => {
     const { t, language } = useContext(LocalizationContext);
     const [stats, setStats] = useState<UserStats | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -21,6 +29,8 @@ export const Stats: React.FC<{ userId: string; goals: Goals }> = ({ userId, goal
     const number = (value: number | null, digits = 0) => value === null ? '—' : formatNumber(value, language, digits);
     const average = (value: number | null, goal: number, unit: string) =>
         `${number(value)} / ${number(goal)} ${unit}`;
+
+    const goalDays = countDaysInGoal(stats.daily_calories, goals.calories, dayKey(new Date(), timezone));
 
     return (
         <List>
@@ -38,7 +48,9 @@ export const Stats: React.FC<{ userId: string; goals: Goals }> = ({ userId, goal
             </Section>
             <Section header={t('allTime')}>
                 <Cell after={number(stats.total_analyses)}>{t('totalMeals')}</Cell>
-                <Cell after={stats.avg_nutrition_score === null ? '—' : `${number(stats.avg_nutrition_score, 1)} / 10`}>{t('avgScore')}</Cell>
+                {isProfileComplete && goalDays.total > 0 && (
+                    <Cell multiline after={<span className="value">{goalDays.inGoal} {t('of')} {goalDays.total}</span>} subtitle={t('daysInGoalHint')}>{t('daysInGoal')}</Cell>
+                )}
             </Section>
         </List>
     );

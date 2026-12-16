@@ -1,16 +1,4 @@
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { MessageRelationship } from "../interfaces/Database.ts";
-
-export async function insertMessageRelationship(
-  supabase: SupabaseClient,
-  relationship: MessageRelationship,
-) {
-  const { data, error } = await supabase
-    .from("message_relationships")
-    .insert(relationship);
-
-  return { data, error };
-}
 
 /** Захват обработки update до генерации. bot_message_id=0 — placeholder. */
 export async function claimMessageProcessing(

@@ -5,6 +5,7 @@ import { LocalizationContext } from '../i18n/LocalizationContext';
 import { deleteFoodAnalysis, fetchAnalysisByMessage, fetchFoodAnalyses } from '../services/api';
 import { Analysis, Goals, GroupBy } from '../types';
 import { dayKey, formatNumber } from '../utils/format';
+import { countDaysInGoal, FIBER_GOAL } from '../utils/nutritionCalculator';
 import { GoalHeader, Loader } from './common';
 import { FoodDetails } from './FoodDetails';
 import { Records } from './Records';
@@ -49,10 +50,15 @@ export const Food: React.FC<FoodProps> = ({ userId, active, goals, isProfileComp
 
     const renderSummary = (items: Analysis[], groupBy: GroupBy) => {
         // Для недели и месяца показываем среднее по дням, в которых есть записи
-        const days = new Set(items.map(item => dayKey(item.created_at, timezone))).size;
-        const perDay = (key: 'calories' | typeof MACROS[number]) =>
-            items.reduce((sum, item) => sum + Number(item[key]), 0) / days;
-        const score = items.reduce((sum, item) => sum + Number(item.nutrition_score), 0) / items.length;
+        const dailyCalories: Record<string, number> = {};
+        for (const item of items) {
+            const day = dayKey(item.created_at, timezone);
+            dailyCalories[day] = (dailyCalories[day] ?? 0) + Number(item.calories);
+        }
+        const days = Object.keys(dailyCalories).length;
+        const goalDays = countDaysInGoal(dailyCalories, goals.calories, dayKey(new Date(), timezone));
+        const perDay = (key: 'calories' | 'fiber' | typeof MACROS[number]) =>
+            items.reduce((sum, item) => sum + Number(item[key] ?? 0), 0) / days;
         const calories = perDay('calories');
 
         return (
@@ -76,7 +82,12 @@ export const Food: React.FC<FoodProps> = ({ userId, active, goals, isProfileComp
                         ))}
                     </div>
                 </div>
-                <Cell after={`${formatNumber(score, language, 1)} / 10`}>{t('avgScore')}</Cell>
+                {groupBy === GroupBy.Day && (
+                    <Cell after={`${formatNumber(perDay('fiber'), language)} ${t('of')} ${FIBER_GOAL} ${t('g')}`}>{t('fiber')}</Cell>
+                )}
+                {groupBy !== GroupBy.Day && isProfileComplete && goalDays.total > 0 && (
+                    <Cell multiline after={<span className="value">{goalDays.inGoal} {t('of')} {goalDays.total}</span>} subtitle={t('daysInGoalHint')}>{t('daysInGoal')}</Cell>
+                )}
             </Section>
         );
     };

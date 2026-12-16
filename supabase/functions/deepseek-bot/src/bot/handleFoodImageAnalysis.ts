@@ -26,6 +26,11 @@ import {
 import { logEvent } from "../utils/analytics.ts";
 import { I18n } from "../utils/i18n.ts";
 import { selectOptimalPhoto } from "../utils/selectOptimalPhoto.ts";
+import {
+  removeProgress,
+  sendAnalysisReply,
+  sendProgress,
+} from "./analysisReply.ts";
 import { buildAnalysisReply } from "./buildAnalysisReply.ts";
 
 export async function handleFoodImageAnalysis(
@@ -138,6 +143,11 @@ export async function handleFoodImageAnalysis(
 
   console.log("received food photo for analysis", chatType);
 
+  const progressId = chatType === "private"
+    ? await sendProgress(ctx, i18n)
+    : null;
+  let sentMessage;
+
   try {
     // Получаем профиль пользователя для расчета калорий при активности
     const userProfile = await getUserProfile(supabase, ctx.from.id);
@@ -157,7 +167,6 @@ export async function handleFoodImageAnalysis(
         : null,
     );
 
-    let sentMessage;
     if (chatType === "private") {
       const reply = await buildAnalysisReply({
         supabase,
@@ -168,7 +177,7 @@ export async function handleFoodImageAnalysis(
         userId: ctx.from.id,
         isEdit: false,
       });
-      sentMessage = await ctx.reply(reply.text, reply.options);
+      sentMessage = await sendAnalysisReply(ctx, progressId, reply);
     }
 
     console.log("sentMessage food image", sentMessage);
@@ -269,6 +278,7 @@ export async function handleFoodImageAnalysis(
     }
   } catch (error) {
     console.error("Error in handleFoodImageAnalysis:", error);
+    if (!sentMessage) await removeProgress(ctx, progressId);
     await releaseMessageClaim(
       supabase,
       ctx.message.message_id,

@@ -1,30 +1,41 @@
 /* Цвета приходят из темы Telegram через переменные Telegram UI */
 :root {
     color-scheme: var(--tg-color-scheme, light dark);
-    --tabbar-height: calc(80px + env(safe-area-inset-bottom, 0px));
-}
-
-html {
-    scroll-padding-bottom: var(--tabbar-height);
+    /* В Telegram на iOS env() бывает нулевым, отступ сообщает само приложение */
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
 }
 
 body {
     margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
     background: var(--tg-theme-secondary-bg-color, Canvas);
     overflow-wrap: break-word;
 }
 
 #root > * {
-    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    /* Видимая высота окна Telegram: webview бывает выше неё */
+    height: min(var(--tg-viewport-stable-height, 100dvh), 100dvh);
     background: var(--tgui--secondary_bg_color);
     font-family: var(--tgui--font-family);
     font-size: 17px;
 }
 
 main {
-    max-width: 600px;
-    margin: 0 auto;
-    padding-bottom: var(--tabbar-height);
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 max(0px, (100% - 600px) / 2) 16px;
+}
+
+/* Панель стоит под прокруткой, а не поверх неё */
+.tabbar.tabbar {
+    position: static;
+    flex-shrink: 0;
+    padding-bottom: var(--safe-bottom);
 }
 
 .tabbar button {

@@ -12,6 +12,10 @@ export const initTelegram = () => {
         app.setHeaderColor('secondary_bg_color');
         app.setBackgroundColor('secondary_bg_color');
     }
+    if (supports('7.7')) {
+        // Иначе прокрутка списка вниз сворачивает приложение
+        app.disableVerticalSwipes();
+    }
     if (supports('7.10')) {
         app.setBottomBarColor('bottom_bar_bg_color');
     }

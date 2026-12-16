@@ -3,7 +3,11 @@ import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleFoodImage } from "../ai/handleFoodImage.ts";
 import { BotConfig } from "../config/botConfig.ts";
 import { insertFoodAnalysis, updateUserStreaks } from "../db/foodAnalysis.ts";
-import { insertMessageRelationship } from "../db/messageRelationships.ts";
+import {
+  claimMessageProcessing,
+  releaseMessageClaim,
+  updateMessageRelationshipBotMessageId,
+} from "../db/messageRelationships.ts";
 import { insertPhysicalActivity } from "../db/physicalActivity.ts";
 import { createReminderIfNeeded } from "../db/reminders.ts";
 import { getSubscriptionPlanByPromoCode } from "../db/subscriptions.ts";
@@ -17,12 +21,16 @@ import { checkUserLimits } from "../db/userLimits.ts";
 import { getUserProfile } from "../db/userProfile.ts";
 import {
   FoodAnalysisData,
-  MessageRelationship,
   PhysicalActivityData,
 } from "../interfaces/Database.ts";
 import { replyWithAvailableSubscriptions } from "../telegram/subscriptionHandlers.ts";
 import { logEvent } from "../utils/analytics.ts";
 import { I18n } from "../utils/i18n.ts";
+import {
+  removeProgress,
+  sendAnalysisReply,
+  sendProgress,
+} from "./analysisReply.ts";
 import { buildAnalysisReply } from "./buildAnalysisReply.ts";
 
 export async function handleFoodTextAnalysis(
@@ -178,128 +186,159 @@ export async function handleFoodTextAnalysis(
     }
   }
 
-  console.log("received food text for analysis", chatType);
-
-  // Получаем профиль пользователя для расчета калорий при активности
-  const userProfile = await getUserProfile(supabase, ctx.from.id);
-
-  const response = await handleFoodImage(
-    null,
-    ctx.message.text,
-    config.token,
-    userLanguage,
-    userProfile
-      ? {
-        height_cm: userProfile.height_cm,
-        weight_kg: userProfile.weight_kg,
-        gender: userProfile.gender,
-        birth_year: userProfile.birth_year,
-      }
-      : null,
+  // Блокируем повторный анализ на ретраях Telegram webhook (~60с)
+  const claimed = await claimMessageProcessing(
+    supabase,
+    ctx.message.message_id,
+    ctx.chat.id,
+    config.id,
   );
-
-  let sentMessage;
-  if (chatType === "private") {
-    const reply = await buildAnalysisReply({
-      supabase,
-      response,
-      language: userLanguage,
-      profile: userProfile,
-      message: ctx.message,
-      userId: ctx.from.id,
-      isEdit: false,
-    });
-    sentMessage = await ctx.reply(reply.text, reply.options);
+  if (!claimed) {
+    return true;
   }
 
-  console.log("sentMessage food text", sentMessage);
+  console.log("received food text for analysis", chatType);
 
-  // Store the relationship in Supabase
-  if (sentMessage) {
-    // Store message relationship
-    const relationship: MessageRelationship = {
-      user_message_id: ctx.message.message_id,
-      bot_message_id: sentMessage.message_id,
-      chat_id: ctx.chat.id,
-      bot_id: config.id,
-    };
-    const { data, error } = await insertMessageRelationship(
-      supabase,
-      relationship,
+  const progressId = chatType === "private"
+    ? await sendProgress(ctx, i18n)
+    : null;
+  let sentMessage;
+
+  try {
+    // Получаем профиль пользователя для расчета калорий при активности
+    const userProfile = await getUserProfile(supabase, ctx.from.id);
+
+    const response = await handleFoodImage(
+      null,
+      ctx.message.text,
+      config.token,
+      userLanguage,
+      userProfile
+        ? {
+          height_cm: userProfile.height_cm,
+          weight_kg: userProfile.weight_kg,
+          gender: userProfile.gender,
+          birth_year: userProfile.birth_year,
+        }
+        : null,
     );
 
-    console.log(
-      "message_relationships food text",
-      data,
-      error,
-    );
+    if (chatType === "private") {
+      const reply = await buildAnalysisReply({
+        supabase,
+        response,
+        language: userLanguage,
+        profile: userProfile,
+        message: ctx.message,
+        userId: ctx.from.id,
+        isEdit: false,
+      });
+      sentMessage = await sendAnalysisReply(ctx, progressId, reply);
+    }
 
-    // Store analysis data (food or activity)
-    if (!response.error) {
-      if (response.content_type === "activity") {
-        // Сохраняем физическую активность
-        const activityData: PhysicalActivityData = {
-          chat_id: ctx.chat.id,
-          user_id: ctx.from.id,
-          message_id: ctx.message.message_id,
-          bot_id: config.id,
-          description: response.description,
-          calories: response.calories,
-          recommendation: response.recommendation,
-          has_image: false,
-          user_text: ctx.message.text,
-        };
-        await insertPhysicalActivity(supabase, activityData);
+    console.log("sentMessage food text", sentMessage);
 
-        // Логируем успешный анализ активности
-        await logEvent(ctx.from.id, "telegram", "physical_activity_text", {
-          has_error: false,
-          calories: response.calories,
-        });
+    // Store the relationship in Supabase
+    if (sentMessage) {
+      const { data, error } = await updateMessageRelationshipBotMessageId(
+        supabase,
+        ctx.message.message_id,
+        ctx.chat.id,
+        config.id,
+        sentMessage.message_id,
+      );
+
+      console.log(
+        "message_relationships food text",
+        data,
+        error,
+      );
+
+      // Store analysis data (food or activity)
+      if (!response.error) {
+        if (response.content_type === "activity") {
+          // Сохраняем физическую активность
+          const activityData: PhysicalActivityData = {
+            chat_id: ctx.chat.id,
+            user_id: ctx.from.id,
+            message_id: ctx.message.message_id,
+            bot_id: config.id,
+            description: response.description,
+            calories: response.calories,
+            recommendation: response.recommendation,
+            has_image: false,
+            user_text: ctx.message.text,
+          };
+          await insertPhysicalActivity(supabase, activityData);
+
+          // Логируем успешный анализ активности
+          await logEvent(ctx.from.id, "telegram", "physical_activity_text", {
+            has_error: false,
+            calories: response.calories,
+          });
+        } else {
+          // Сохраняем анализ еды
+          const foodAnalysisData: FoodAnalysisData = {
+            chat_id: ctx.chat.id,
+            user_id: ctx.from.id,
+            message_id: ctx.message.message_id,
+            bot_id: config.id,
+            description: response.description,
+            mass: response.mass,
+            calories: response.calories,
+            protein: response.protein,
+            carbs: response.carbs,
+            sugar: response.sugar,
+            fats: response.fats,
+            saturated_fats: response.saturated_fats,
+            fiber: response.fiber,
+            nutrition_score: response.nutrition_score,
+            recommendation: response.recommendation,
+            ingredients: response.ingredients,
+            has_image: false,
+            user_text: ctx.message.text,
+          };
+          await insertFoodAnalysis(supabase, foodAnalysisData);
+
+          // Обновляем стрики пользователя
+          await updateUserStreaks(supabase, ctx.from.id);
+
+          // Логируем успешный анализ текста
+          await logEvent(ctx.from.id, "telegram", "food_analysis_text", {
+            has_error: false,
+            calories: response.calories,
+            nutrition_score: response.nutrition_score,
+          });
+
+          // Создаем напоминание о еде, если у пользователя его еще нет
+          await createReminderIfNeeded(supabase, ctx.from.id);
+        }
       } else {
-        // Сохраняем анализ еды
-        const foodAnalysisData: FoodAnalysisData = {
-          chat_id: ctx.chat.id,
-          user_id: ctx.from.id,
-          message_id: ctx.message.message_id,
-          bot_id: config.id,
-          description: response.description,
-          mass: response.mass,
-          calories: response.calories,
-          protein: response.protein,
-          carbs: response.carbs,
-          sugar: response.sugar,
-          fats: response.fats,
-          saturated_fats: response.saturated_fats,
-          fiber: response.fiber,
-          nutrition_score: response.nutrition_score,
-          recommendation: response.recommendation,
-          ingredients: response.ingredients,
-          has_image: false,
-          user_text: ctx.message.text,
-        };
-        await insertFoodAnalysis(supabase, foodAnalysisData);
-
-        // Обновляем стрики пользователя
-        await updateUserStreaks(supabase, ctx.from.id);
-
-        // Логируем успешный анализ текста
+        // Логируем ошибку анализа
         await logEvent(ctx.from.id, "telegram", "food_analysis_text", {
-          has_error: false,
-          calories: response.calories,
-          nutrition_score: response.nutrition_score,
+          has_error: true,
+          error: response.error,
         });
-
-        // Создаем напоминание о еде, если у пользователя его еще нет
-        await createReminderIfNeeded(supabase, ctx.from.id);
       }
     } else {
-      // Логируем ошибку анализа
-      await logEvent(ctx.from.id, "telegram", "food_analysis_text", {
-        has_error: true,
-        error: response.error,
-      });
+      // Не удалось отправить ответ — снимаем claim для возможного ретрая
+      await releaseMessageClaim(
+        supabase,
+        ctx.message.message_id,
+        ctx.chat.id,
+        config.id,
+      );
     }
+  } catch (error) {
+    console.error("Error in handleFoodTextAnalysis:", error);
+    if (!sentMessage) await removeProgress(ctx, progressId);
+    await releaseMessageClaim(
+      supabase,
+      ctx.message.message_id,
+      ctx.chat.id,
+      config.id,
+    );
+    throw error;
   }
 
   return true;

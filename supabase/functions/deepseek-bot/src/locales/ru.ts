@@ -143,6 +143,9 @@ export const ru = {
   confidence_high: "Точность высокая",
   confidence_medium: "Точность средняя",
   confidence_low: "Точность низкая",
+  analysis_in_progress: "⏳ Анализирую…",
+  analysis_updating: "⏳ Пересчитываю…",
+  raw_mass: "до готовки {mass} г",
   food_edit_hint: "Неточно? Нажмите «Исправить» или измените своё сообщение.",
   food_not_found:
     "Не нашёл здесь еды. Пришлите фото блюда или опишите его текстом.",

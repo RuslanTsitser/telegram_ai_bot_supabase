@@ -140,6 +140,9 @@ export const en = {
   confidence_high: "High accuracy",
   confidence_medium: "Medium accuracy",
   confidence_low: "Low accuracy",
+  analysis_in_progress: "⏳ Analyzing…",
+  analysis_updating: "⏳ Recalculating…",
+  raw_mass: "{mass} g before cooking",
   food_edit_hint: "Not quite right? Tap Edit or change your message.",
   food_not_found:
     "I couldn't find any food here. Send a photo of your meal or describe it in text.",

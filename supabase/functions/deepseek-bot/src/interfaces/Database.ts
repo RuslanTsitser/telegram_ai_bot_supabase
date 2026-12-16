@@ -2,13 +2,6 @@ import { Ingredient } from "../utils/ingredients.ts";
 
 // Интерфейсы для базы данных
 
-export interface MessageRelationship {
-  user_message_id: number;
-  bot_message_id: number;
-  chat_id: number;
-  bot_id: string;
-}
-
 export interface FoodAnalysisData {
   chat_id: number;
   user_id: number;

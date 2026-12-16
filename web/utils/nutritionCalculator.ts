@@ -1,6 +1,20 @@
 import { UserProfile, Goals, Gender, ActivityLevel } from '../types';
 import { calculateWaterGoal } from './waterCalculator';
 
+// Рекомендация ВОЗ для взрослых, граммов в день
+export const FIBER_GOAL = 25;
+
+const GOAL_TOLERANCE = 0.1;
+
+/** Дни, когда калории попали в норму ±10%. Сегодняшний день не закончен и не считается. */
+export const countDaysInGoal = (dailyCalories: Record<string, number>, goal: number, today: string) => {
+    const days = Object.entries(dailyCalories).filter(([day]) => day !== today);
+    return {
+        total: days.length,
+        inGoal: days.filter(([, calories]) => Math.abs(calories - goal) <= goal * GOAL_TOLERANCE).length,
+    };
+};
+
 // Пока профиль не заполнен
 export const DEFAULT_GOALS: Goals = {
     calories: 2000,

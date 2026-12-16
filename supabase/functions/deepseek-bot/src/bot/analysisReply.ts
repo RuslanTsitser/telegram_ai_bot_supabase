@@ -17,12 +17,61 @@ import {
 const DELETE_CONFIRM = "analysis_delete_confirm";
 const DELETE_CANCEL = "analysis_delete_cancel";
 
+type AnalysisReply = Awaited<ReturnType<typeof buildAnalysisReply>>;
+
+/** Сразу показывает, что анализ начался. Возвращает ID сообщения. */
+export async function sendProgress(
+  ctx: Context,
+  i18n: I18n,
+): Promise<number | null> {
+  try {
+    return (await ctx.reply(i18n.t("analysis_in_progress"))).message_id;
+  } catch (error) {
+    console.error("Error sending progress message:", error);
+    return null;
+  }
+}
+
+/** Убирает «Анализирую…», если анализ прервался. */
+export async function removeProgress(
+  ctx: Context,
+  progressId: number | null,
+): Promise<void> {
+  if (!progressId || !ctx.chat) return;
+  await ctx.api.deleteMessage(ctx.chat.id, progressId)
+    .catch((error) => console.error("Error removing progress:", error));
+}
+
+/** Заменяет «Анализирую…» готовым ответом. */
+export async function sendAnalysisReply(
+  ctx: Context,
+  progressId: number | null,
+  reply: AnalysisReply,
+): Promise<{ message_id: number }> {
+  if (progressId && ctx.chat) {
+    try {
+      await ctx.api.editMessageText(
+        ctx.chat.id,
+        progressId,
+        reply.text,
+        reply.options,
+      );
+      return { message_id: progressId };
+    } catch (error) {
+      // Пользователь мог удалить сообщение: отправляем ответ заново
+      console.error("Error replacing progress message:", error);
+      await removeProgress(ctx, progressId);
+    }
+  }
+  return await ctx.reply(reply.text, reply.options);
+}
+
 /** Обновляет ответ бота после правки сообщения пользователем. */
 export async function editAnalysisReply(
   ctx: Context,
   chatId: number,
   botMessageId: number,
-  reply: Awaited<ReturnType<typeof buildAnalysisReply>>,
+  reply: AnalysisReply | { text: string; options?: undefined },
 ): Promise<void> {
   try {
     await ctx.api.editMessageText(

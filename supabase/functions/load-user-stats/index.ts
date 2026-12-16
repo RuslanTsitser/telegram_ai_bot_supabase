@@ -7,6 +7,7 @@ interface UserStats {
   total_analyses: number;
   analyses_with_images: number;
   avg_daily_calories: number | null;
+  daily_calories: Record<string, number>;
   avg_daily_protein: number | null;
   avg_daily_carbs: number | null;
   avg_daily_fats: number | null;
@@ -21,6 +22,27 @@ interface UserStats {
   avg_daily_water: number | null;
   current_streak: number;
   longest_streak: number;
+}
+
+const PAGE_SIZE = 1000;
+
+/** За один запрос база отдаёт не больше 1000 строк, поэтому читаем страницами. */
+async function loadAll<T>(
+  loadPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<{ data: T[] | null; error: { message: string } | null }> {
+  const rows: T[] = [];
+  while (true) {
+    const { data, error } = await loadPage(
+      rows.length,
+      rows.length + PAGE_SIZE - 1,
+    );
+    if (error) return { data: null, error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) return { data: rows, error: null };
+  }
 }
 
 Deno.serve(withTelegramAuth(async (req: Request) => {
@@ -103,25 +125,33 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
       );
     }
 
-    // Get analyses for average calculations (one query, up to 1000 records)
+    // Все записи: и еда, и вода загружаются страницами
     const [
       { data: analyses, error: analysesError },
       { data: waterIntakes, error: waterIntakesError },
       { data: userProfile, error: profileError },
     ] = await Promise.all([
-      supabase
-        .from("food_analysis")
-        .select("*")
-        .eq("user_id", user_id)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("water_intake")
-        .select("*")
-        .eq("telegram_user_id", user_id)
-        .order("created_at", { ascending: true }),
+      loadAll((from, to) =>
+        supabase
+          .from("food_analysis")
+          .select("created_at, calories, protein, carbs, fats, nutrition_score")
+          .eq("user_id", user_id)
+          .order("created_at", { ascending: true })
+          .order("id")
+          .range(from, to)
+      ),
+      loadAll((from, to) =>
+        supabase
+          .from("water_intake")
+          .select("created_at, amount")
+          .eq("telegram_user_id", user_id)
+          .order("created_at", { ascending: true })
+          .order("id")
+          .range(from, to)
+      ),
       supabase
         .from("user_profiles")
-        .select("current_streak, longest_streak")
+        .select("current_streak, longest_streak, timezone")
         .eq("telegram_user_id", user_id)
         .single(),
     ]);
@@ -157,6 +187,11 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
     const currentStreak = userProfile?.current_streak ?? 0;
     const longestStreak = userProfile?.longest_streak ?? 0;
 
+    // Дни считаем в часовом поясе пользователя, как в дневнике
+    const timeZone = userProfile?.timezone ?? "UTC";
+    const dayKey = (date: string) =>
+      new Date(date).toLocaleDateString("en-CA", { timeZone });
+
     // Calculate water statistics
     const totalWaterIntake = waterCount || 0;
     const waterIntakesList = waterIntakes || [];
@@ -178,7 +213,7 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
       totalWaterMl += amountMl;
 
       if (intake.created_at) {
-        const date = new Date(intake.created_at).toDateString();
+        const date = dayKey(intake.created_at);
         waterDays.add(date);
 
         if (!waterDailyTotals[date]) {
@@ -199,6 +234,7 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
         total_analyses: 0,
         analyses_with_images: 0,
         avg_daily_calories: null,
+        daily_calories: {},
         avg_daily_protein: null,
         avg_daily_carbs: null,
         avg_daily_fats: null,
@@ -238,7 +274,7 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
     const uniqueDays = new Set();
     analyses.forEach((analysis) => {
       if (analysis.created_at) {
-        const date = new Date(analysis.created_at).toDateString();
+        const date = dayKey(analysis.created_at);
         uniqueDays.add(date);
       }
     });
@@ -257,7 +293,7 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
 
     analyses.forEach((analysis) => {
       if (analysis.created_at) {
-        const date = new Date(analysis.created_at).toDateString();
+        const date = dayKey(analysis.created_at);
 
         if (!dailyTotals[date]) {
           dailyTotals[date] = {
@@ -373,6 +409,12 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
       total_analyses: totalAnalyses,
       analyses_with_images: analysesWithImages,
       avg_daily_calories: avgDailyCalories,
+      daily_calories: Object.fromEntries(
+        Object.entries(dailyTotals).map(([day, { calories }]) => [
+          day,
+          Math.round(calories),
+        ]),
+      ),
       avg_daily_protein: avgDailyProtein,
       avg_daily_carbs: avgDailyCarbs,
       avg_daily_fats: avgDailyFats,

@@ -5,6 +5,7 @@ import { LocalizationContext } from '../i18n/LocalizationContext';
 import { saveUserProfile } from '../services/api';
 import { haptic, useBackButton } from '../services/telegram';
 import { ActivityLevel, Gender, Goals, UserProfile } from '../types';
+import { scrollToY } from '../utils/scroll';
 import { formatNumber } from '../utils/format';
 import { ChevronIcon } from './icons';
 import { Reminders } from './Reminders';
@@ -74,7 +75,9 @@ export const Profile: React.FC<ProfileProps> = ({ userId, active, profile, goals
 
     useBackButton(active && subView !== null, () => setSubView(null));
 
-    if (subView === 'stats') return <Stats userId={userId} goals={goals} />;
+    if (subView === 'stats') return (
+        <Stats userId={userId} goals={goals} isProfileComplete={isProfileComplete} timezone={profile?.timezone ?? undefined} />
+    );
     if (subView === 'reminders') return <Reminders userId={userId} />;
 
     const setNumber = (name: keyof UserProfile, value: string) =>
@@ -105,7 +108,7 @@ export const Profile: React.FC<ProfileProps> = ({ userId, active, profile, goals
     ];
 
     const openSubView = (view: 'stats' | 'reminders') => {
-        window.scrollTo(0, 0);
+        scrollToY(0);
         setSubView(view);
     };
 

@@ -1,3 +1,6 @@
+// Иначе зависший запрос оставит в чате вечное «Анализирую…»
+const TIMEOUT_MS = 90_000;
+
 const MODEL = Deno.env.get("FOOD_MODEL") || "gpt-4o-mini";
 
 type Content =
@@ -19,6 +22,7 @@ export async function askModel(
   const send = (options: Record<string, unknown>) =>
     fetch("https://api.piapi.ai/v1/chat/completions", {
       method: "POST",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${Deno.env.get("PIAPI_KEY")}`,

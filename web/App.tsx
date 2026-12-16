@@ -11,6 +11,7 @@ import { LocalizationContext } from './i18n/LocalizationContext';
 import { fetchUserProfile } from './services/api';
 import { haptic, useColorScheme } from './services/telegram';
 import { UserProfile } from './types';
+import { scrollToY } from './utils/scroll';
 import { calculateGoals, DEFAULT_GOALS } from './utils/nutritionCalculator';
 
 const TABS = [
@@ -69,7 +70,7 @@ const Screens: React.FC = () => {
         haptic('selection');
         setOpened(prev => new Set(prev).add(next));
         setView(next);
-        window.scrollTo(0, 0);
+        scrollToY(0);
         logEvent('view_changed', { view: next });
     };
 

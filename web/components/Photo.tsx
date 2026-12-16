@@ -24,7 +24,7 @@ export const Photo: React.FC<PhotoProps> = ({ id, type, alt, className }) => {
                 setVisible(true);
                 observer.disconnect();
             }
-        }, { rootMargin: '200px' });
+        }, { root: element.closest('main'), rootMargin: '200px' });
         observer.observe(element);
         return () => observer.disconnect();
     }, []);

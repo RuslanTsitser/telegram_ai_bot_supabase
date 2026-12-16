@@ -47,10 +47,20 @@ export function formatFoodAnalysisMessage(
       [
         `🍽 ${description}`,
         // Один продукт повторил бы название блюда
-        ...(response.ingredients.length > 1
-          ? response.ingredients.map((item) =>
-            `• ${escapeHtml(item.name)}, ${number(item.mass)} ${i18n.t("g")}`
-          )
+        ...(response.ingredients.length > 1 ||
+            response.ingredients.some((item) => item.raw_ratio)
+          ? response.ingredients.map((item) => {
+            const raw = item.raw_ratio
+              ? ` (${
+                i18n.t("raw_mass", {
+                  mass: number(item.mass * item.raw_ratio),
+                })
+              })`
+              : "";
+            return `• ${escapeHtml(item.name)}, ${number(item.mass)} ${
+              i18n.t("g")
+            }${raw}`;
+          })
           : []),
       ].join("\n"),
       `<b>${calories}</b>, ${

@@ -442,6 +442,22 @@ export function setupBotHandlers(
     // Получаем язык пользователя
     const _userLanguage = await getUserLanguage(supabase, ctx.from.id);
 
+    if (!edited.photo && !edited.text) return;
+
+    const { data } = await getBotMessageId(
+      supabase,
+      edited.message_id,
+      edited.chat.id,
+      config.id,
+    );
+    const botMessageId = data?.bot_message_id;
+    if (!botMessageId) return;
+
+    // Анализ занимает время: сразу показываем, что правка замечена
+    await editAnalysisReply(ctx, edited.chat.id, botMessageId, {
+      text: createI18n(_userLanguage).t("analysis_updating"),
+    }).catch((error) => console.error("Error showing progress:", error));
+
     // Handle edited photo caption
     if (edited.photo) {
       const caption = edited.caption || "";
@@ -471,74 +487,65 @@ export function setupBotHandlers(
           : null,
       );
 
-      const { data } = await getBotMessageId(
+      const reply = await buildAnalysisReply({
         supabase,
-        edited.message_id,
+        response,
+        language: _userLanguage,
+        profile: userProfile,
+        message: edited,
+        userId: edited.from.id,
+        isEdit: true,
+      });
+      await editAnalysisReply(
+        ctx,
         edited.chat.id,
-        config.id,
+        botMessageId,
+        reply,
       );
 
-      if (data?.bot_message_id) {
-        const reply = await buildAnalysisReply({
-          supabase,
-          response,
-          language: _userLanguage,
-          profile: userProfile,
-          message: edited,
-          userId: edited.from.id,
-          isEdit: true,
-        });
-        await editAnalysisReply(
-          ctx,
-          edited.chat.id,
-          data.bot_message_id,
-          reply,
-        );
-
-        // Update or insert analysis data (food or activity)
-        if (!response.error) {
-          if (response.content_type === "activity") {
-            // Сохраняем физическую активность
-            const activityData: PhysicalActivityData = {
-              chat_id: edited.chat.id,
-              user_id: edited.from.id,
-              message_id: edited.message_id,
-              bot_id: config.id,
-              description: response.description,
-              calories: response.calories,
-              recommendation: response.recommendation,
-              has_image: true,
-              image_file_id: optimalPhoto.file_id,
-              user_text: caption,
-            };
-            await upsertPhysicalActivity(supabase, activityData);
-          } else {
-            // Сохраняем анализ еды
-            const foodAnalysisData: FoodAnalysisData = {
-              chat_id: edited.chat.id,
-              user_id: edited.from.id,
-              message_id: edited.message_id,
-              bot_id: config.id,
-              description: response.description,
-              mass: response.mass,
-              calories: response.calories,
-              protein: response.protein,
-              carbs: response.carbs,
-              sugar: response.sugar,
-              fats: response.fats,
-              saturated_fats: response.saturated_fats,
-              fiber: response.fiber,
-              nutrition_score: response.nutrition_score,
-              recommendation: response.recommendation,
-              ingredients: response.ingredients,
-              image_file_id: optimalPhoto.file_id,
-              user_text: caption,
-              has_image: true,
-            };
-            await upsertFoodAnalysis(supabase, foodAnalysisData);
-            // Обновляем стрики пользователя
-            await updateUserStreaks(supabase, edited.from.id);
-          }
+      // Update or insert analysis data (food or activity)
+      if (!response.error) {
+        if (response.content_type === "activity") {
+          // Сохраняем физическую активность
+          const activityData: PhysicalActivityData = {
+            chat_id: edited.chat.id,
+            user_id: edited.from.id,
+            message_id: edited.message_id,
+            bot_id: config.id,
+            description: response.description,
+            calories: response.calories,
+            recommendation: response.recommendation,
+            has_image: true,
+            image_file_id: optimalPhoto.file_id,
+            user_text: caption,
+          };
+          await upsertPhysicalActivity(supabase, activityData);
+        } else {
+          // Сохраняем анализ еды
+          const foodAnalysisData: FoodAnalysisData = {
+            chat_id: edited.chat.id,
+            user_id: edited.from.id,
+            message_id: edited.message_id,
+            bot_id: config.id,
+            description: response.description,
+            mass: response.mass,
+            calories: response.calories,
+            protein: response.protein,
+            carbs: response.carbs,
+            sugar: response.sugar,
+            fats: response.fats,
+            saturated_fats: response.saturated_fats,
+            fiber: response.fiber,
+            nutrition_score: response.nutrition_score,
+            recommendation: response.recommendation,
+            ingredients: response.ingredients,
+            image_file_id: optimalPhoto.file_id,
+            user_text: caption,
+            has_image: true,
+          };
+          await upsertFoodAnalysis(supabase, foodAnalysisData);
+          // Обновляем стрики пользователя
+          await updateUserStreaks(supabase, edited.from.id);
         }
       }
     } else if (edited.text) {
@@ -560,72 +567,63 @@ export function setupBotHandlers(
           : null,
       );
 
-      const { data } = await getBotMessageId(
+      const reply = await buildAnalysisReply({
         supabase,
-        edited.message_id,
+        response,
+        language: _userLanguage,
+        profile: userProfile,
+        message: edited,
+        userId: edited.from.id,
+        isEdit: true,
+      });
+      await editAnalysisReply(
+        ctx,
         edited.chat.id,
-        config.id,
+        botMessageId,
+        reply,
       );
 
-      if (data?.bot_message_id) {
-        const reply = await buildAnalysisReply({
-          supabase,
-          response,
-          language: _userLanguage,
-          profile: userProfile,
-          message: edited,
-          userId: edited.from.id,
-          isEdit: true,
-        });
-        await editAnalysisReply(
-          ctx,
-          edited.chat.id,
-          data.bot_message_id,
-          reply,
-        );
-
-        // Update or insert analysis data (food or activity)
-        if (!response.error) {
-          if (response.content_type === "activity") {
-            // Сохраняем физическую активность
-            const activityData: PhysicalActivityData = {
-              chat_id: edited.chat.id,
-              user_id: edited.from.id,
-              message_id: edited.message_id,
-              bot_id: config.id,
-              description: response.description,
-              calories: response.calories,
-              recommendation: response.recommendation,
-              has_image: false,
-              user_text: edited.text || "",
-            };
-            await upsertPhysicalActivity(supabase, activityData);
-          } else {
-            // Сохраняем анализ еды
-            const foodAnalysisData: FoodAnalysisData = {
-              chat_id: edited.chat.id,
-              user_id: edited.from.id,
-              message_id: edited.message_id,
-              bot_id: config.id,
-              description: response.description,
-              mass: response.mass,
-              calories: response.calories,
-              protein: response.protein,
-              carbs: response.carbs,
-              sugar: response.sugar,
-              fats: response.fats,
-              saturated_fats: response.saturated_fats,
-              fiber: response.fiber,
-              nutrition_score: response.nutrition_score,
-              recommendation: response.recommendation,
-              ingredients: response.ingredients,
-              user_text: edited.text || "",
-              has_image: false,
-            };
-            await upsertFoodAnalysis(supabase, foodAnalysisData);
-            // Обновляем стрики пользователя
-            await updateUserStreaks(supabase, edited.from.id);
-          }
+      // Update or insert analysis data (food or activity)
+      if (!response.error) {
+        if (response.content_type === "activity") {
+          // Сохраняем физическую активность
+          const activityData: PhysicalActivityData = {
+            chat_id: edited.chat.id,
+            user_id: edited.from.id,
+            message_id: edited.message_id,
+            bot_id: config.id,
+            description: response.description,
+            calories: response.calories,
+            recommendation: response.recommendation,
+            has_image: false,
+            user_text: edited.text || "",
+          };
+          await upsertPhysicalActivity(supabase, activityData);
+        } else {
+          // Сохраняем анализ еды
+          const foodAnalysisData: FoodAnalysisData = {
+            chat_id: edited.chat.id,
+            user_id: edited.from.id,
+            message_id: edited.message_id,
+            bot_id: config.id,
+            description: response.description,
+            mass: response.mass,
+            calories: response.calories,
+            protein: response.protein,
+            carbs: response.carbs,
+            sugar: response.sugar,
+            fats: response.fats,
+            saturated_fats: response.saturated_fats,
+            fiber: response.fiber,
+            nutrition_score: response.nutrition_score,
+            recommendation: response.recommendation,
+            ingredients: response.ingredients,
+            user_text: edited.text || "",
+            has_image: false,
+          };
+          await upsertFoodAnalysis(supabase, foodAnalysisData);
+          // Обновляем стрики пользователя
+          await updateUserStreaks(supabase, edited.from.id);
         }
       }
     }

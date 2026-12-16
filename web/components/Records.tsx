@@ -5,6 +5,7 @@ import { confirmAction, haptic, useBackButton } from '../services/telegram';
 import { FeedPage, usePeriodFeed } from '../services/usePeriodFeed';
 import { GroupBy } from '../types';
 import { formatNumber, formatPeriod, formatTime } from '../utils/format';
+import { getScroll, scrollToY } from '../utils/scroll';
 import { ErrorMessage, GroupByControl, Loader, PeriodPager } from './common';
 import { Photo } from './Photo';
 import { useAnalytics } from '../analytics/AnalyticsContext';
@@ -53,10 +54,10 @@ export const Records = <T extends RecordItem>({
     const listScroll = useRef(0);
 
     const open = (item: T) => {
-        listScroll.current = window.scrollY;
+        listScroll.current = getScroll();
         setDeleteError(null);
         setSelected(item);
-        requestAnimationFrame(() => window.scrollTo(0, 0));
+        requestAnimationFrame(() => scrollToY(0));
     };
     const { updateItem } = feed;
     const hasChanges = useRef(false);
@@ -69,7 +70,7 @@ export const Records = <T extends RecordItem>({
     const close = () => {
         hasChanges.current = false;
         setSelected(null);
-        requestAnimationFrame(() => window.scrollTo(0, listScroll.current));
+        requestAnimationFrame(() => scrollToY(listScroll.current));
     };
     useBackButton(active && selected !== null, async () => {
         if (hasChanges.current && !await confirmAction(t('discardConfirm'))) return;
