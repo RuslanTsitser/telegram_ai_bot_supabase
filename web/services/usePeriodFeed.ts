@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GroupBy } from '../types';
+import { onForeground } from './telegram';
 
 export interface Period<T> {
     period: string;
@@ -12,28 +13,98 @@ export interface FeedPage<T> {
     totalPages: number;
 }
 
-/** Листает периоды от новых к старым и подгружает следующие страницы заранее. */
+interface Entry<T> {
+    feed: FeedPage<T>;
+    /** Открытый период. */
+    index: number;
+}
+
+type Entries<T> = Partial<Record<GroupBy, Entry<T>>>;
+
+// Данные моложе этого срока при переключении не обновляются
+const FRESH_MS = 60_000;
+
+const newSession = () => ({
+    loadedAt: {} as Partial<Record<GroupBy, number>>,
+    inFlight: new Set<GroupBy>(),
+});
+
+/** Вставляет свежую первую страницу, сохраняя загруженную историю и открытый период. */
+const mergeFirstPage = <T>(prev: Entry<T> | undefined, fresh: FeedPage<T>): Entry<T> => {
+    const last = fresh.periods.at(-1)?.period;
+    const cut = prev?.feed.periods.findIndex(p => p.period === last) ?? -1;
+    const hasHistory = prev !== undefined && cut >= 0;
+    const periods = hasHistory ? [...fresh.periods, ...prev.feed.periods.slice(cut + 1)] : fresh.periods;
+
+    const opened = prev && prev.index > 0 ? prev.feed.periods[prev.index]?.period : undefined;
+    return {
+        feed: { periods, page: hasHistory ? prev.feed.page : fresh.page, totalPages: fresh.totalPages },
+        index: Math.max(0, periods.findIndex(p => p.period === opened)),
+    };
+};
+
+/**
+ * Листает периоды от новых к старым и подгружает следующие страницы заранее.
+ * День, неделя и месяц хранятся отдельно: при переключении данные видны сразу
+ * и при необходимости обновляются в фоне.
+ */
 export const usePeriodFeed = <T extends { id: string }>(
     load: (groupBy: GroupBy, page: number) => Promise<FeedPage<T>>,
 ) => {
     const [groupBy, setGroupBy] = useState(GroupBy.Day);
-    const [feed, setFeed] = useState<FeedPage<T> | null>(null);
-    const [index, setIndex] = useState(0);
-    const [error, setError] = useState<string | null>(null);
+    const [entries, setEntries] = useState<Entries<T>>({});
+    const [errors, setErrors] = useState<Partial<Record<GroupBy, string>>>({});
+    const session = useRef(newSession());
+    // Растёт при каждой правке: ответ, запрошенный до неё, уже устарел
+    const version = useRef(0);
+
+    const entry = entries[groupBy];
+
+    const refresh = useCallback(async (group: GroupBy) => {
+        const current = session.current;
+        if (current.inFlight.has(group)) return;
+        current.inFlight.add(group);
+        try {
+            let result: FeedPage<T>;
+            let requested: number;
+            do {
+                requested = version.current;
+                result = await load(group, 1);
+                if (session.current !== current) return;
+            } while (requested !== version.current);
+
+            current.loadedAt[group] = Date.now();
+            setErrors(prev => ({ ...prev, [group]: undefined }));
+            setEntries(prev => ({ ...prev, [group]: mergeFirstPage(prev[group], result) }));
+        } catch (err) {
+            if (session.current !== current) return;
+            const message = err instanceof Error ? err.message : String(err);
+            setErrors(prev => ({ ...prev, [group]: message }));
+        } finally {
+            current.inFlight.delete(group);
+        }
+    }, [load]);
+
+    // Другой пользователь или часовой пояс: прежние данные не подходят
+    useEffect(() => {
+        session.current = newSession();
+        setEntries({});
+        setErrors({});
+    }, [load]);
 
     useEffect(() => {
-        let cancelled = false;
-        setFeed(null);
-        setIndex(0);
-        setError(null);
-        load(groupBy, 1)
-            .then(result => { if (!cancelled) setFeed(result); })
-            .catch(err => { if (!cancelled) setError(err.message); });
-        return () => { cancelled = true; };
-    }, [load, groupBy]);
+        const loadedAt = session.current.loadedAt[groupBy] ?? 0;
+        if (Date.now() - loadedAt > FRESH_MS) refresh(groupBy);
+    }, [refresh, groupBy]);
 
-    const nextPage = feed && feed.page < feed.totalPages && index >= feed.periods.length - 2
-        ? feed.page + 1
+    // Пока приложение было свёрнуто, в чате могли появиться записи
+    useEffect(() => onForeground(() => {
+        session.current.loadedAt = {};
+        refresh(groupBy);
+    }), [refresh, groupBy]);
+
+    const nextPage = entry && entry.feed.page < entry.feed.totalPages && entry.index >= entry.feed.periods.length - 2
+        ? entry.feed.page + 1
         : null;
 
     useEffect(() => {
@@ -42,47 +113,49 @@ export const usePeriodFeed = <T extends { id: string }>(
         load(groupBy, nextPage)
             .then(result => {
                 if (cancelled) return;
-                setFeed(prev => {
-                    if (!prev) return result;
-                    const known = new Set(prev.periods.map(p => p.period));
-                    return { ...result, periods: [...prev.periods, ...result.periods.filter(p => !known.has(p.period))] };
+                setEntries(prev => {
+                    const previous = prev[groupBy];
+                    if (!previous) return prev;
+                    const known = new Set(previous.feed.periods.map(p => p.period));
+                    const periods = [...previous.feed.periods, ...result.periods.filter(p => !known.has(p.period))];
+                    return { ...prev, [groupBy]: { ...previous, feed: { ...result, periods } } };
                 });
             })
-            .catch(err => { if (!cancelled) setError(err.message); });
+            .catch(err => { if (!cancelled) setErrors(prev => ({ ...prev, [groupBy]: err.message })); });
         return () => { cancelled = true; };
     }, [load, groupBy, nextPage]);
 
-    const removeItem = useCallback((id: string) => {
-        setFeed(prev => prev && {
-            ...prev,
-            periods: prev.periods
-                .map(p => ({ ...p, items: p.items.filter(item => item.id !== id) }))
-                .filter(p => p.items.length > 0),
-        });
+    /** Меняет записи сразу в дне, неделе и месяце. */
+    const changeItems = useCallback((change: (items: T[]) => T[]) => {
+        version.current++;
+        setEntries(prev => Object.fromEntries(Object.entries(prev).map(([group, { feed, index }]) => {
+            const periods = feed.periods
+                .map(p => ({ ...p, items: change(p.items) }))
+                .filter(p => p.items.length > 0);
+            // После удаления последней записи период исчезает, и индекс может выйти за край
+            return [group, { feed: { ...feed, periods }, index: Math.min(index, Math.max(0, periods.length - 1)) }];
+        })));
     }, []);
 
-    const updateItem = useCallback((updated: T) => {
-        setFeed(prev => prev && {
-            ...prev,
-            periods: prev.periods.map(p => ({
-                ...p,
-                items: p.items.map(item => item.id === updated.id ? updated : item),
-            })),
-        });
-    }, []);
+    const removeItem = useCallback((id: string) =>
+        changeItems(items => items.filter(item => item.id !== id)), [changeItems]);
 
-    const periods = feed?.periods ?? [];
-    // После удаления последней записи период исчезает, и индекс может выйти за край
-    const safeIndex = Math.min(index, Math.max(0, periods.length - 1));
+    const updateItem = useCallback((updated: T) =>
+        changeItems(items => items.map(item => item.id === updated.id ? updated : item)), [changeItems]);
+
+    const index = entry?.index ?? 0;
+    const open = (next: number) =>
+        setEntries(prev => ({ ...prev, [groupBy]: prev[groupBy] && { ...prev[groupBy], index: next } }));
 
     return {
         groupBy,
         setGroupBy,
-        current: periods[safeIndex] as Period<T> | undefined,
-        loading: !feed && !error,
-        error,
-        goOlder: safeIndex < periods.length - 1 ? () => setIndex(safeIndex + 1) : undefined,
-        goNewer: safeIndex > 0 ? () => setIndex(safeIndex - 1) : undefined,
+        current: entry?.feed.periods[index] as Period<T> | undefined,
+        loading: !entry && !errors[groupBy],
+        // Сбой фонового обновления не мешает: на экране остаются прежние данные
+        error: entry && !nextPage ? undefined : errors[groupBy],
+        goOlder: entry && index < entry.feed.periods.length - 1 ? () => open(index + 1) : undefined,
+        goNewer: index > 0 ? () => open(index - 1) : undefined,
         removeItem,
         updateItem,
     };

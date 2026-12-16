@@ -3,4 +3,7 @@ const area = () => document.querySelector('main');
 
 export const getScroll = () => area()?.scrollTop ?? 0;
 
-export const scrollToY = (top: number) => area()?.scrollTo(0, top);
+// В новых браузерах scrollTo возвращает промис, наружу его не отдаём
+export const scrollToY = (top: number): void => {
+    area()?.scrollTo(0, top);
+};

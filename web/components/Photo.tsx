@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { fetchPhoto } from '../services/api';
+import { getCachedPhoto, loadPhoto } from '../services/photoCache';
 
 interface PhotoProps {
     id: string;
@@ -13,7 +13,7 @@ interface PhotoProps {
 export const Photo: React.FC<PhotoProps> = ({ id, type, alt, className }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [visible, setVisible] = useState(false);
-    const [url, setUrl] = useState<string | null>(null);
+    const [url, setUrl] = useState(() => getCachedPhoto(id, type));
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
@@ -30,23 +30,13 @@ export const Photo: React.FC<PhotoProps> = ({ id, type, alt, className }) => {
     }, []);
 
     useEffect(() => {
-        if (!visible) return;
+        if (!visible || url) return;
         let cancelled = false;
-        let objectUrl: string | null = null;
-        fetchPhoto(id, type)
-            .then(blob => {
-                if (cancelled) return;
-                objectUrl = URL.createObjectURL(blob);
-                setUrl(objectUrl);
-            })
-            .catch(() => {
-                if (!cancelled) setFailed(true);
-            });
-        return () => {
-            cancelled = true;
-            if (objectUrl) URL.revokeObjectURL(objectUrl);
-        };
-    }, [visible, id, type]);
+        loadPhoto(id, type)
+            .then(loaded => { if (!cancelled) setUrl(loaded); })
+            .catch(() => { if (!cancelled) setFailed(true); });
+        return () => { cancelled = true; };
+    }, [visible, url, id, type]);
 
     if (failed) return null;
 

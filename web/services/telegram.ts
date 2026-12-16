@@ -68,3 +68,21 @@ export const useBackButton = (visible: boolean, onBack: () => void) => {
         };
     }, [visible]);
 };
+
+/** Сообщает, что приложение снова на экране. Возвращает отписку. */
+export const onForeground = (callback: () => void): (() => void) => {
+    const app = webApp();
+    // Браузер и Telegram сообщают о возврате по отдельности, второй сигнал лишний
+    let last = 0;
+    const notify = () => {
+        if (document.visibilityState !== 'visible' || Date.now() - last < 1000) return;
+        last = Date.now();
+        callback();
+    };
+    document.addEventListener('visibilitychange', notify);
+    app?.onEvent('activated', notify);
+    return () => {
+        document.removeEventListener('visibilitychange', notify);
+        app?.offEvent('activated', notify);
+    };
+};

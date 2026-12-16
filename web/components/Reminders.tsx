@@ -1,8 +1,9 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { Button, Cell, IconButton, List, Section, Switch } from '@telegram-apps/telegram-ui';
 import { useAnalytics } from '../analytics/AnalyticsContext';
 import { LocalizationContext } from '../i18n/LocalizationContext';
 import { createReminder, deleteReminder, fetchReminders, updateReminder } from '../services/api';
+import { useCached } from '../services/useCached';
 import { confirmAction, haptic } from '../services/telegram';
 import { Reminder, ReminderType } from '../types';
 import { ErrorMessage, Loader } from './common';
@@ -31,16 +32,11 @@ const INTERVALS = [30, 60, 90, 120, 180, 240];
 export const Reminders: React.FC<{ userId: string }> = ({ userId }) => {
     const { t } = useContext(LocalizationContext);
     const { logEvent } = useAnalytics();
-    const [reminders, setReminders] = useState<Reminder[] | null>(null);
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const { data: reminders, error: loadError, update } = useCached('reminders', () => fetchReminders(userId));
     const [actionError, setActionError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [time, setTime] = useState('12:00');
     const [interval, setInterval] = useState(60);
-
-    useEffect(() => {
-        fetchReminders(userId).then(setReminders).catch(err => setLoadError(err.message));
-    }, [userId]);
 
     if (loadError) return <ErrorMessage message={loadError} />;
     if (!reminders) return <Loader />;
@@ -66,14 +62,14 @@ export const Reminders: React.FC<{ userId: string }> = ({ userId }) => {
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
             ...(type === ReminderType.Meal ? { reminder_time: localToUtc(time) } : { interval_minutes: interval }),
         });
-        setReminders(prev => [...(prev ?? []), created]);
+        update(prev => [...prev, created]);
         logEvent('reminder_created', { type });
     });
 
     const toggle = (reminder: Reminder) => run(async () => {
         const is_enabled = !reminder.is_enabled;
         const updated = await updateReminder(reminder.id, userId, { is_enabled });
-        setReminders(prev => (prev ?? []).map(r => r.id === reminder.id ? updated : r));
+        update(prev => prev.map(r => r.id === reminder.id ? updated : r));
         logEvent('reminder_updated', { reminder_id: reminder.id, is_enabled });
     });
 
@@ -81,7 +77,7 @@ export const Reminders: React.FC<{ userId: string }> = ({ userId }) => {
         if (!await confirmAction(t('deleteConfirm'))) return;
         await run(async () => {
             await deleteReminder(reminder.id, userId);
-            setReminders(prev => (prev ?? []).filter(r => r.id !== reminder.id));
+            update(prev => prev.filter(r => r.id !== reminder.id));
             logEvent('reminder_deleted', { reminder_id: reminder.id, type: reminder.reminder_type });
         });
     };

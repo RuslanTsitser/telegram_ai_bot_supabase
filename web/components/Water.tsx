@@ -1,8 +1,9 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useMemo, useState } from 'react';
 import { Button, Cell, IconButton, List, Section } from '@telegram-apps/telegram-ui';
 import { useAnalytics } from '../analytics/AnalyticsContext';
 import { LocalizationContext } from '../i18n/LocalizationContext';
 import { createWaterIntake, deleteWaterIntake, fetchWaterIntakes } from '../services/api';
+import { useCached } from '../services/useCached';
 import { confirmAction, haptic } from '../services/telegram';
 import { WaterIntake } from '../types';
 import { dayKey, formatDay, formatNumber, formatTime } from '../utils/format';
@@ -15,14 +16,9 @@ const HISTORY_DAYS = 30;
 export const Water: React.FC<{ userId: string; goal: number; timezone?: string }> = ({ userId, goal, timezone }) => {
     const { t, language } = useContext(LocalizationContext);
     const { logEvent } = useAnalytics();
-    const [intakes, setIntakes] = useState<WaterIntake[] | null>(null);
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const { data: intakes, error: loadError, update } = useCached('water', () => fetchWaterIntakes(userId));
     const [actionError, setActionError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-
-    useEffect(() => {
-        fetchWaterIntakes(userId).then(setIntakes).catch(err => setLoadError(err.message));
-    }, [userId]);
 
     const today = dayKey(new Date(), timezone);
     const { todayIntakes, history } = useMemo(() => {
@@ -61,7 +57,7 @@ export const Water: React.FC<{ userId: string; goal: number; timezone?: string }
 
     const add = (amount: WaterIntake['amount']) => run(async () => {
         const { data } = await createWaterIntake(userId, amount);
-        setIntakes(prev => [data, ...(prev ?? [])]);
+        update(prev => [data, ...prev]);
         logEvent('water_intake_added', { amount });
     });
 
@@ -69,7 +65,7 @@ export const Water: React.FC<{ userId: string; goal: number; timezone?: string }
         if (!await confirmAction(t('deleteConfirm'))) return;
         await run(async () => {
             await deleteWaterIntake(intake.id, userId);
-            setIntakes(prev => (prev ?? []).filter(i => i.id !== intake.id));
+            update(prev => prev.filter(i => i.id !== intake.id));
             logEvent('water_intake_deleted', { intake_id: intake.id });
         });
     };

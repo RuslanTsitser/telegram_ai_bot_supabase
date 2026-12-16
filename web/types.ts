@@ -203,8 +203,8 @@ interface TelegramWebApp {
         };
     };
     colorScheme: 'light' | 'dark';
-    onEvent: (event: 'themeChanged', callback: () => void) => void;
-    offEvent: (event: 'themeChanged', callback: () => void) => void;
+    onEvent: (event: 'themeChanged' | 'activated', callback: () => void) => void;
+    offEvent: (event: 'themeChanged' | 'activated', callback: () => void) => void;
     ready: () => void;
     expand: () => void;
     isVersionAtLeast: (version: string) => boolean;

@@ -1,8 +1,9 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext } from 'react';
 import { Cell, List, Section } from '@telegram-apps/telegram-ui';
 import { LocalizationContext } from '../i18n/LocalizationContext';
 import { fetchUserStats } from '../services/api';
-import { Goals, UserStats } from '../types';
+import { useCached } from '../services/useCached';
+import { Goals } from '../types';
 import { dayKey, formatNumber } from '../utils/format';
 import { countDaysInGoal } from '../utils/nutritionCalculator';
 import { ErrorMessage, Loader } from './common';
@@ -16,12 +17,7 @@ interface StatsProps {
 
 export const Stats: React.FC<StatsProps> = ({ userId, goals, isProfileComplete, timezone }) => {
     const { t, language } = useContext(LocalizationContext);
-    const [stats, setStats] = useState<UserStats | null>(null);
-    const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        fetchUserStats(userId).then(setStats).catch(err => setError(err.message));
-    }, [userId]);
+    const { data: stats, error } = useCached('stats', () => fetchUserStats(userId));
 
     if (error) return <ErrorMessage message={error} />;
     if (!stats) return <Loader />;

@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppRoot, Placeholder, Tabbar } from '@telegram-apps/telegram-ui';
 import { useAnalytics } from './analytics/AnalyticsContext';
 import { Activities } from './components/Activities';
@@ -11,7 +11,7 @@ import { LocalizationContext } from './i18n/LocalizationContext';
 import { fetchUserProfile } from './services/api';
 import { haptic, useColorScheme } from './services/telegram';
 import { UserProfile } from './types';
-import { scrollToY } from './utils/scroll';
+import { getScroll, scrollToY } from './utils/scroll';
 import { calculateGoals, DEFAULT_GOALS } from './utils/nutritionCalculator';
 
 const TABS = [
@@ -53,6 +53,10 @@ const Screens: React.FC = () => {
             .finally(() => setLoading(false));
     }, []);
 
+    // У каждой вкладки своя прокрутка
+    const scrolls = useRef<Partial<Record<View, number>>>({});
+    useLayoutEffect(() => { scrollToY(scrolls.current[view] ?? 0); }, [view]);
+
     const calculatedGoals = useMemo(() => profile && calculateGoals(profile), [profile]);
 
     if (!userId) {
@@ -69,8 +73,8 @@ const Screens: React.FC = () => {
         if (next === view) return;
         haptic('selection');
         setOpened(prev => new Set(prev).add(next));
+        scrolls.current[view] = getScroll();
         setView(next);
-        scrollToY(0);
         logEvent('view_changed', { view: next });
     };
 
