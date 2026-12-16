@@ -5,11 +5,12 @@ interface PhotoProps {
     id: string;
     type: 'food' | 'activity';
     alt: string;
+    className: string;
 }
 
 // Фото загружается с подписью Telegram, поэтому обычный <img src> не подходит.
 // Запрос уходит, только когда карточка появляется на экране.
-export const Photo: React.FC<PhotoProps> = ({ id, type, alt }) => {
+export const Photo: React.FC<PhotoProps> = ({ id, type, alt, className }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [visible, setVisible] = useState(false);
     const [url, setUrl] = useState<string | null>(null);
@@ -50,8 +51,8 @@ export const Photo: React.FC<PhotoProps> = ({ id, type, alt }) => {
     if (failed) return null;
 
     return (
-        <div ref={containerRef} className="w-full h-48 bg-gray-700">
-            {url && <img src={url} alt={alt} className="w-full h-full object-cover" />}
+        <div ref={containerRef} className={className}>
+            {url && <img src={url} alt={alt} />}
         </div>
     );
 };

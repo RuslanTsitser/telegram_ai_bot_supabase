@@ -1,24 +1,20 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import '@telegram-apps/telegram-ui/dist/styles.css';
+import './index.css';
 import App from './App';
 import { LocalizationProvider } from './i18n/LocalizationContext';
-import { GoalsProvider } from './i18n/GoalsContext';
 import { AnalyticsProvider } from './analytics/AnalyticsContext';
+import { initTelegram } from './services/telegram';
 
-const rootElement = document.getElementById('root');
-if (!rootElement) {
-  throw new Error("Could not find root element to mount to");
-}
+initTelegram();
 
-const root = ReactDOM.createRoot(rootElement);
-root.render(
-  <React.StrictMode>
-    <LocalizationProvider>
-      <GoalsProvider>
-        <AnalyticsProvider>
-          <App />
-        </AnalyticsProvider>
-      </GoalsProvider>
-    </LocalizationProvider>
-  </React.StrictMode>
+ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+        <LocalizationProvider>
+            <AnalyticsProvider>
+                <App />
+            </AnalyticsProvider>
+        </LocalizationProvider>
+    </React.StrictMode>
 );

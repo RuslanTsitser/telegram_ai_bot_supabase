@@ -20,17 +20,6 @@ export interface WaterIntake {
   created_at: string;
 }
 
-export interface WaterIntakesResponse {
-  success: boolean;
-  data: WaterIntake[];
-  count: number;
-  limit: number;
-  offset: number;
-  total_count: number;
-  total_pages: number;
-  current_page: number;
-}
-
 
 export interface GroupSummary {
   totalCalories: number;
@@ -45,17 +34,6 @@ export interface GroupedData {
   period: string;
   analyses: Analysis[];
   summary: GroupSummary;
-}
-
-export interface WaterGroupSummary {
-  totalMl: number;
-  count: number;
-}
-
-export interface GroupedWaterData {
-  period: string;
-  intakes: WaterIntake[];
-  summary: WaterGroupSummary;
 }
 
 
@@ -149,7 +127,6 @@ export interface UserProfile {
     timezone: string | null;
 }
 
-// FIX: Add Goals interface
 export interface Goals {
     calories: number;
     protein: number;
@@ -196,36 +173,42 @@ export interface Reminder {
     updated_at: string;
 }
 
-export interface DailyCalorieData {
-  date: string; // YYYY-MM-DD
-  calories: number;
+
+// Используемая часть Telegram WebApp API
+interface TelegramWebApp {
+    initData?: string;
+    initDataUnsafe?: {
+        user?: {
+            id: number;
+            language_code?: string;
+        };
+    };
+    colorScheme: 'light' | 'dark';
+    onEvent: (event: 'themeChanged', callback: () => void) => void;
+    offEvent: (event: 'themeChanged', callback: () => void) => void;
+    ready: () => void;
+    expand: () => void;
+    isVersionAtLeast: (version: string) => boolean;
+    setHeaderColor: (color: string) => void;
+    setBackgroundColor: (color: string) => void;
+    setBottomBarColor: (color: string) => void;
+    showConfirm: (message: string, callback: (confirmed: boolean) => void) => void;
+    BackButton: {
+        show: () => void;
+        hide: () => void;
+        onClick: (callback: () => void) => void;
+        offClick: (callback: () => void) => void;
+    };
+    HapticFeedback: {
+        notificationOccurred: (type: 'success' | 'error') => void;
+        selectionChanged: () => void;
+    };
 }
 
-export interface LoadDailyCaloriesResponse {
-  success: boolean;
-  data: DailyCalorieData[];
-  cursor: string | null;
-  next_cursor: string | null;
-  limit: number;
-  has_more: boolean;
-}
-
-
-// Add Telegram WebApp types globally
 declare global {
     interface Window {
-        Telegram: {
-            WebApp: {
-                initData?: string;
-                initDataUnsafe?: {
-                    user?: {
-                        id: number;
-                        language_code?: string;
-                    };
-                };
-                expand?: () => void;
-                // Add other WebApp properties if needed
-            };
+        Telegram?: {
+            WebApp?: TelegramWebApp;
         };
     }
 }

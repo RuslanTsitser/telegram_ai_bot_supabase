@@ -1,6 +1,15 @@
 import { UserProfile, Goals, Gender, ActivityLevel } from '../types';
 import { calculateWaterGoal } from './waterCalculator';
 
+// Пока профиль не заполнен
+export const DEFAULT_GOALS: Goals = {
+    calories: 2000,
+    protein: 120,
+    carbs: 250,
+    fats: 65,
+    waterGoal: 2500,
+};
+
 export const calculateGoals = (profile: UserProfile): Goals | null => {
     const {
         birth_year,

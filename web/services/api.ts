@@ -1,5 +1,5 @@
 
-import { FoodAnalysesResponse, ApiError, FetchParams, UserProfile, UserStats, Analysis, GroupBy, Reminder, WaterIntake, LoadDailyCaloriesResponse, PhysicalActivitiesResponse, PhysicalActivity } from '../types';
+import { FoodAnalysesResponse, ApiError, FetchParams, UserProfile, UserStats, Analysis, GroupBy, Reminder, WaterIntake, PhysicalActivitiesResponse, PhysicalActivity } from '../types';
 
 const API_BASE_URL = 'https://cmztehabpooymgggejgg.supabase.co/functions/v1';
 
@@ -243,31 +243,6 @@ export const fetchUserStats = async (user_id: string): Promise<UserStats> => {
     }
 
     return data.data as UserStats;
-};
-
-export const fetchDailyCalories = async (user_id: string, cursor: string | null = null, limit: number = 100): Promise<LoadDailyCaloriesResponse> => {
-    if (!user_id) {
-        throw new Error("User ID is required.");
-    }
-
-    const query = new URLSearchParams({
-        user_id: user_id,
-        limit: limit.toString(),
-    });
-
-    if (cursor) {
-        query.append('cursor', cursor);
-    }
-
-    const response = await apiFetch(`${API_BASE_URL}/load-daily-calories?${query.toString()}`);
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Failed to fetch daily calories.');
-    }
-
-    return data as LoadDailyCaloriesResponse;
 };
 
 export const createWaterIntake = async (telegram_user_id: string, amount: 'sips' | 'glass'): Promise<{ success: boolean, data: WaterIntake }> => {
