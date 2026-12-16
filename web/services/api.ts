@@ -1,5 +1,5 @@
 
-import { FoodAnalysesResponse, ApiError, FetchParams, UserProfile, UserStats, Analysis, Ingredient, GroupBy, Reminder, WaterIntake, PhysicalActivitiesResponse, PhysicalActivity } from '../types';
+import { FoodAnalysesResponse, ApiError, FetchParams, UserProfile, UserStats, Analysis, Ingredient, UserProduct, GroupBy, Reminder, WaterIntake, PhysicalActivitiesResponse, PhysicalActivity } from '../types';
 
 const API_BASE_URL = 'https://cmztehabpooymgggejgg.supabase.co/functions/v1';
 
@@ -186,6 +186,28 @@ export const estimateIngredients = (text: string): Promise<Ingredient[]> =>
 /** Сохраняет состав и обновляет сообщение бота в чате. */
 export const saveIngredients = (analysis_id: string, description: string, ingredients: Ingredient[]): Promise<Analysis> =>
     editFoodAnalysis('', { method: 'PUT', body: JSON.stringify({ analysis_id, description, ingredients }) });
+
+
+const userProducts = async (query = '', init?: RequestInit) => {
+    const response = await apiFetch(`${API_BASE_URL}/user-products${query}`, init);
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to load products.');
+    }
+    return data.data;
+};
+
+export const fetchUserProducts = (): Promise<UserProduct[]> => userProducts();
+
+export const updateUserProduct = ({ id, ...product }: UserProduct): Promise<UserProduct> =>
+    userProducts(`?${new URLSearchParams({ id })}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(product),
+    });
+
+export const deleteUserProduct = (id: string): Promise<void> =>
+    userProducts(`?${new URLSearchParams({ id })}`, { method: 'DELETE' });
 
 
 export const deletePhysicalActivity = async (activity_id: string, telegram_user_id: string): Promise<{ success: boolean, message: string, deleted_activity: Partial<PhysicalActivity> }> => {

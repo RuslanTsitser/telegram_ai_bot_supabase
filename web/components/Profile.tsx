@@ -8,8 +8,11 @@ import { ActivityLevel, Gender, Goals, UserProfile } from '../types';
 import { scrollToY } from '../utils/scroll';
 import { formatNumber } from '../utils/format';
 import { ChevronIcon } from './icons';
+import { Products } from './Products';
 import { Reminders } from './Reminders';
 import { Stats } from './Stats';
+
+type SubView = 'stats' | 'products' | 'reminders';
 
 interface ProfileProps {
     userId: string;
@@ -52,7 +55,7 @@ const NUMBER_FIELDS = [
 export const Profile: React.FC<ProfileProps> = ({ userId, active, profile, goals, isProfileComplete, onSave }) => {
     const { t, language } = useContext(LocalizationContext);
     const { logEvent } = useAnalytics();
-    const [subView, setSubView] = useState<'stats' | 'reminders' | null>(null);
+    const [subView, setSubView] = useState<SubView | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -78,6 +81,7 @@ export const Profile: React.FC<ProfileProps> = ({ userId, active, profile, goals
     if (subView === 'stats') return (
         <Stats userId={userId} goals={goals} isProfileComplete={isProfileComplete} timezone={profile?.timezone ?? undefined} />
     );
+    if (subView === 'products') return <Products />;
     if (subView === 'reminders') return <Reminders userId={userId} />;
 
     const setNumber = (name: keyof UserProfile, value: string) =>
@@ -107,7 +111,7 @@ export const Profile: React.FC<ProfileProps> = ({ userId, active, profile, goals
         [ActivityLevel.VeryHigh, t('veryHigh')],
     ];
 
-    const openSubView = (view: 'stats' | 'reminders') => {
+    const openSubView = (view: SubView) => {
         scrollToY(0);
         setSubView(view);
     };
@@ -117,6 +121,9 @@ export const Profile: React.FC<ProfileProps> = ({ userId, active, profile, goals
             <Section>
                 <Cell Component="button" className="button-cell" after={<ChevronIcon size={20} />} onClick={() => openSubView('stats')}>
                     {t('stats')}
+                </Cell>
+                <Cell Component="button" className="button-cell" after={<ChevronIcon size={20} />} onClick={() => openSubView('products')}>
+                    {t('products')}
                 </Cell>
                 <Cell Component="button" className="button-cell" after={<ChevronIcon size={20} />} onClick={() => openSubView('reminders')}>
                     {t('reminders')}

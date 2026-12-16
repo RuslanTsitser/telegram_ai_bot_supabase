@@ -15,6 +15,7 @@ import {
   tryActivateTrialIfAvailable,
 } from "../db/upsertUser.ts";
 import { checkUserLimits } from "../db/userLimits.ts";
+import { getUserProducts, saveUserProducts } from "../db/userProducts.ts";
 import { getUserProfile } from "../db/userProfile.ts";
 import {
   FoodAnalysisData,
@@ -150,7 +151,10 @@ export async function handleFoodImageAnalysis(
 
   try {
     // Получаем профиль пользователя для расчета калорий при активности
-    const userProfile = await getUserProfile(supabase, ctx.from.id);
+    const [userProfile, products] = await Promise.all([
+      getUserProfile(supabase, ctx.from.id),
+      getUserProducts(supabase, ctx.from.id),
+    ]);
 
     const response = await handleFoodImage(
       optimalPhoto.file_id,
@@ -165,6 +169,7 @@ export async function handleFoodImageAnalysis(
           birth_year: userProfile.birth_year,
         }
         : null,
+      products,
     );
 
     if (chatType === "private") {
@@ -245,6 +250,7 @@ export async function handleFoodImageAnalysis(
             user_text: caption,
           };
           await insertFoodAnalysis(supabase, foodAnalysisData);
+          await saveUserProducts(supabase, ctx.from.id, response.ingredients);
 
           // Обновляем стрики пользователя
           await updateUserStreaks(supabase, ctx.from.id);

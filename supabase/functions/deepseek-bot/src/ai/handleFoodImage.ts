@@ -3,6 +3,7 @@ import { getFoodImagePrompt } from "../prompts/foodImagePrompt.ts";
 import { getImageUrlFromTelegram } from "../telegram/getImageUrlFromTelegram.ts";
 import { createI18n } from "../utils/i18n.ts";
 import { sumIngredients } from "../utils/ingredients.ts";
+import { UserProduct } from "../utils/userProducts.ts";
 import { askModel } from "./askModel.ts";
 import {
   INGREDIENTS_SCHEMA,
@@ -57,6 +58,7 @@ export async function handleFoodImage(
     gender: number | null;
     birth_year: number | null;
   } | null,
+  products: UserProduct[] = [],
 ): Promise<FoodAnalysis> {
   const i18n = createI18n(languageCode);
 
@@ -69,7 +71,7 @@ export async function handleFoodImage(
     }
 
     const answer = await askModel(
-      getFoodImagePrompt(languageCode, userProfile),
+      getFoodImagePrompt(languageCode, userProfile, products),
       [
         { type: "text", text: userText || i18n.t("image_default_prompt") },
         ...(imageUrl
@@ -92,7 +94,7 @@ export async function handleFoodImage(
       };
     }
 
-    const ingredients = parseIngredients(answer.ingredients);
+    const ingredients = parseIngredients(answer.ingredients, products);
     if (ingredients.length === 0) {
       return failedAnalysis(i18n.t("food_not_found"));
     }

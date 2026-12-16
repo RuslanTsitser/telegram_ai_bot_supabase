@@ -6,8 +6,9 @@ import { estimateIngredients, saveIngredients } from '../services/api';
 import { haptic } from '../services/telegram';
 import { Analysis, Ingredient } from '../types';
 import { formatNumber } from '../utils/format';
-import { getIngredients, NUTRIENTS, sumIngredients } from '../utils/ingredients';
+import { formatMacros, getIngredients, NUTRIENTS, sumIngredients } from '../utils/ingredients';
 import { DeleteIcon } from './icons';
+import { ProductEditor } from './ProductEditor';
 
 interface FoodDetailsProps {
     item: Analysis;
@@ -30,6 +31,7 @@ export const FoodDetails: React.FC<FoodDetailsProps> = ({ item, onSaved, onChang
     const [draft, setDraft] = useState(() => withKeys(getIngredients(item)));
     const [name, setName] = useState(item.description);
     const [newText, setNewText] = useState('');
+    const [openKey, setOpenKey] = useState<number | null>(null);
     const [busy, setBusy] = useState<'add' | 'save' | null>(null);
     const [isChanged, setIsChanged] = useState(false);
     const [productsChanged, setProductsChanged] = useState(false);
@@ -78,6 +80,7 @@ export const FoodDetails: React.FC<FoodDetailsProps> = ({ item, onSaved, onChang
         setDraft(withKeys(getIngredients(saved)));
         setName(saved.description);
         setIsChanged(false);
+        setOpenKey(null);
         setProductsChanged(false);
         logEvent('analysis_edited', { analysis_id: item.id });
         onSaved(saved);
@@ -100,42 +103,61 @@ export const FoodDetails: React.FC<FoodDetailsProps> = ({ item, onSaved, onChang
                     </Cell>
                 )}
                 {draft.map(ingredient => (
-                    <Cell
-                        key={ingredient.key}
-                        multiline
-                        subtitle={[
-                            `${formatNumber(ingredient.calories * ingredient.mass / 100, language)} ${t('kcal')}`,
-                            ingredient.raw_ratio
-                                && `${t('beforeCooking')} ${formatNumber(ingredient.mass * ingredient.raw_ratio, language)} ${t('g')}`,
-                        ].filter(Boolean).join(', ')}
-                        after={
-                            <div className="controls tight">
-                                <label className="mass">
-                                    <input
-                                        className="field" type="number" inputMode="decimal" min="1" max="10000" step="any"
-                                        aria-label={`${t('mass')}: ${ingredient.name}`} disabled={busy !== null}
-                                        value={ingredient.mass || ''}
-                                        onChange={e => change(draft.map(i =>
-                                            i.key === ingredient.key ? { ...i, mass: Math.max(Number(e.target.value), 0) } : i))}
-                                    />
-                                    {t('g')}
-                                </label>
-                                <IconButton
-                                    mode="plain" size="m" className="delete"
-                                    disabled={busy !== null || draft.length === 1}
-                                    aria-label={`${t('delete')}: ${ingredient.name}`}
-                                    onClick={() => {
-                                        change(draft.filter(i => i.key !== ingredient.key));
-                                        setProductsChanged(true);
-                                    }}
-                                >
-                                    <DeleteIcon />
-                                </IconButton>
-                            </div>
-                        }
-                    >
-                        {ingredient.name}
-                    </Cell>
+                    <React.Fragment key={ingredient.key}>
+                        <Cell
+                            multiline
+                            subtitle={[
+                                `${formatNumber(ingredient.calories * ingredient.mass / 100, language)} ${t('kcal')}`,
+                                formatMacros(ingredient, ingredient.mass, t('macrosShort'), language),
+                                ingredient.raw_ratio
+                                    && `${t('beforeCooking')} ${formatNumber(ingredient.mass * ingredient.raw_ratio, language)} ${t('g')}`,
+                                ingredient.verified && t('verifiedProduct'),
+                            ].filter(Boolean).join(' · ')}
+                            after={
+                                <div className="controls tight">
+                                    <label className="mass">
+                                        <input
+                                            className="field" type="number" inputMode="decimal" min="1" max="10000" step="any"
+                                            aria-label={`${t('mass')}: ${ingredient.name}`} disabled={busy !== null}
+                                            value={ingredient.mass || ''}
+                                            onChange={e => change(draft.map(i =>
+                                                i.key === ingredient.key ? { ...i, mass: Math.max(Number(e.target.value), 0) } : i))}
+                                        />
+                                        {t('g')}
+                                    </label>
+                                    <IconButton
+                                        mode="plain" size="m" className="delete"
+                                        disabled={busy !== null || draft.length === 1}
+                                        aria-label={`${t('delete')}: ${ingredient.name}`}
+                                        onClick={() => {
+                                            change(draft.filter(i => i.key !== ingredient.key));
+                                            setProductsChanged(true);
+                                        }}
+                                    >
+                                        <DeleteIcon />
+                                    </IconButton>
+                                </div>
+                            }
+                        >
+                            <button
+                                type="button" className="name-button" disabled={busy !== null}
+                                aria-expanded={openKey === ingredient.key} aria-label={`${t('editProduct')}: ${ingredient.name}`}
+                                onClick={() => setOpenKey(openKey === ingredient.key ? null : ingredient.key)}
+                            >
+                                {ingredient.name}
+                            </button>
+                        </Cell>
+                        {openKey === ingredient.key && (
+                            <ProductEditor
+                                product={ingredient}
+                                onSave={values => {
+                                    change(draft.map(i => i.key === ingredient.key
+                                        ? { ...i, ...values, verified: true, edited: true } : i));
+                                    setOpenKey(null);
+                                }}
+                            />
+                        )}
+                    </React.Fragment>
                 ))}
                 <form className="add-product" onSubmit={add}>
                     <input

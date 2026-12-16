@@ -1,4 +1,5 @@
 import { Analysis, Ingredient } from '../types';
+import { formatNumber } from './format';
 
 export const NUTRIENTS = ['calories', 'protein', 'fats', 'saturated_fats', 'carbs', 'sugar', 'fiber'] as const;
 
@@ -12,6 +13,12 @@ export const getIngredients = (item: Analysis): Ingredient[] => {
     ) as Record<typeof NUTRIENTS[number], number>;
     return [{ name: item.description, mass, ...per100 }];
 };
+
+/** Белки, жиры и углеводы порции одной строкой. */
+export const formatMacros = (
+    item: Pick<Ingredient, 'protein' | 'fats' | 'carbs'>, mass: number, template: string, language: string,
+) => template.replace(/{(protein|fats|carbs)}/g, (_, key: 'protein' | 'fats' | 'carbs') =>
+    formatNumber(item[key] * mass / 100, language, 1));
 
 /** Итоги для показа до сохранения. Сохранённые значения считает сервер. */
 export const sumIngredients = (ingredients: Ingredient[]) => {

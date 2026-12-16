@@ -18,6 +18,8 @@ export interface Ingredient extends Nutrients {
   mass: number;
   /** Доля веса до готовки: 80 г сухих макарон в 176 г варёных — 0,4545. */
   raw_ratio?: number;
+  /** Пищевую ценность задал сам пользователь, а не ИИ. */
+  verified?: boolean;
 }
 
 export interface FoodTotals extends Nutrients {
@@ -55,6 +57,7 @@ export function sanitizeIngredients(value: unknown): Ingredient[] {
       ...(item.raw_ratio > 0
         ? { raw_ratio: Math.round(clamp(item.raw_ratio, 10) * 1e4) / 1e4 }
         : {}),
+      ...(item.verified === true ? { verified: true } : {}),
     }))
     .filter((item) => item.name && item.mass > 0)
     .slice(0, MAX_INGREDIENTS);

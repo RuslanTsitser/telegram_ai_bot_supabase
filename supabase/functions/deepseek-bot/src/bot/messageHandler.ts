@@ -13,6 +13,7 @@ import {
   updateUserLanguage,
   upsertUser,
 } from "../db/upsertUser.ts";
+import { getUserProducts, saveUserProducts } from "../db/userProducts.ts";
 import { getUserProfile } from "../db/userProfile.ts";
 import { insertWaterIntake } from "../db/waterIntake.ts";
 import {
@@ -470,7 +471,10 @@ export function setupBotHandlers(
       const optimalPhoto = selectOptimalPhoto(photoSizes);
 
       // Получаем профиль пользователя для расчета калорий при активности
-      const userProfile = await getUserProfile(supabase, edited.from.id);
+      const [userProfile, products] = await Promise.all([
+        getUserProfile(supabase, edited.from.id),
+        getUserProducts(supabase, edited.from.id),
+      ]);
 
       const response = await handleFoodImage(
         optimalPhoto.file_id,
@@ -485,6 +489,7 @@ export function setupBotHandlers(
             birth_year: userProfile.birth_year,
           }
           : null,
+        products,
       );
 
       const reply = await buildAnalysisReply({
@@ -544,13 +549,21 @@ export function setupBotHandlers(
             has_image: true,
           };
           await upsertFoodAnalysis(supabase, foodAnalysisData);
+          await saveUserProducts(
+            supabase,
+            edited.from.id,
+            response.ingredients,
+          );
           // Обновляем стрики пользователя
           await updateUserStreaks(supabase, edited.from.id);
         }
       }
     } else if (edited.text) {
       // Получаем профиль пользователя для расчета калорий при активности
-      const userProfile = await getUserProfile(supabase, edited.from.id);
+      const [userProfile, products] = await Promise.all([
+        getUserProfile(supabase, edited.from.id),
+        getUserProducts(supabase, edited.from.id),
+      ]);
 
       const response = await handleFoodImage(
         null,
@@ -565,6 +578,7 @@ export function setupBotHandlers(
             birth_year: userProfile.birth_year,
           }
           : null,
+        products,
       );
 
       const reply = await buildAnalysisReply({
@@ -622,6 +636,11 @@ export function setupBotHandlers(
             has_image: false,
           };
           await upsertFoodAnalysis(supabase, foodAnalysisData);
+          await saveUserProducts(
+            supabase,
+            edited.from.id,
+            response.ingredients,
+          );
           // Обновляем стрики пользователя
           await updateUserStreaks(supabase, edited.from.id);
         }

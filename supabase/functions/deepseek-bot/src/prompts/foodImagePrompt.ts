@@ -1,4 +1,5 @@
-import { INGREDIENT_FIELDS } from "../ai/ingredients.ts";
+import { getProductsPrompt, INGREDIENT_FIELDS } from "../ai/ingredients.ts";
+import { UserProduct } from "../utils/userProducts.ts";
 
 export function getFoodImagePrompt(
   languageCode: string = "ru",
@@ -8,6 +9,7 @@ export function getFoodImagePrompt(
     gender: number | null;
     birth_year: number | null;
   } | null,
+  products: UserProduct[] = [],
 ): string {
   const profileInfo = userProfile &&
       userProfile.height_cm &&
@@ -48,7 +50,7 @@ export function getFoodImagePrompt(
 - accuracy_tip: что пользователю уточнить именно в этом блюде, чтобы оценка стала точнее. Назови то, что сильнее всего меняет калории. Одно предложение до 80 символов, например: "Укажите вес риса и сколько было масла". При "high" пустая строка.
 - burned_calories: 0.
 
-${INGREDIENT_FIELDS}
+${INGREDIENT_FIELDS}${getProductsPrompt(products)}
 
 ДЛЯ АКТИВНОСТИ:
 - description: вид активности, время и дистанция, если они известны. Например: "Бег 3 км, 16 минут".

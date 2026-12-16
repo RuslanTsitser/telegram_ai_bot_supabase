@@ -5,6 +5,10 @@ export interface Ingredient {
   mass: number;
   /** Доля веса до готовки. Есть, если пользователь назвал вес сухого или сырого продукта. */
   raw_ratio?: number;
+  /** Пищевую ценность задал сам пользователь, а не ИИ. */
+  verified?: boolean;
+  /** Значения исправлены сейчас: сервер запомнит их в базе продуктов. */
+  edited?: boolean;
   calories: number;
   protein: number;
   fats: number;
@@ -12,6 +16,12 @@ export interface Ingredient {
   carbs: number;
   sugar: number;
   fiber: number;
+}
+
+/** Продукт из личной базы. Значения указаны на 100 г готового продукта. */
+export interface UserProduct extends Omit<Ingredient, 'mass' | 'raw_ratio' | 'edited'> {
+  id: string;
+  raw_ratio: number | null;
 }
 
 export interface Analysis {

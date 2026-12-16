@@ -10,11 +10,16 @@ import {
 import { buildAnalysisReply } from "../deepseek-bot/src/bot/buildAnalysisReply.ts";
 import { getBotConfig } from "../deepseek-bot/src/config/botConfig.ts";
 import { getBotMessageId } from "../deepseek-bot/src/db/messageRelationships.ts";
+import {
+  getUserProducts,
+  saveUserProducts,
+} from "../deepseek-bot/src/db/userProducts.ts";
 import { getUserProfile } from "../deepseek-bot/src/db/userProfile.ts";
 import {
   sanitizeIngredients,
   sumIngredients,
 } from "../deepseek-bot/src/utils/ingredients.ts";
+import { productKey } from "../deepseek-bot/src/utils/userProducts.ts";
 
 const FIELDS =
   "id, description, mass, calories, protein, carbs, sugar, fats, saturated_fats, fiber, nutrition_score, recommendation, ingredients, has_image, created_at";
@@ -44,6 +49,15 @@ async function getLanguage(
     .eq("telegram_user_id", userId)
     .maybeSingle();
   return data?.language || "ru";
+}
+
+/** Продукты, которым пользователь сейчас задал пищевую ценность. */
+function getEditedProducts(value: unknown): Set<string> {
+  if (!Array.isArray(value)) return new Set();
+  return new Set(
+    value.filter((item) => item?.edited === true)
+      .map((item) => productKey(String(item.name ?? ""))),
+  );
 }
 
 /** Переписывает ответ бота в чате. Запись к этому моменту уже сохранена. */
@@ -140,7 +154,11 @@ Deno.serve(withTelegramAuth(async (req) => {
       if (!text) return fail(400, "text is required");
       return json({
         success: true,
-        data: await estimateIngredients(text, language),
+        data: await estimateIngredients(
+          text,
+          language,
+          await getUserProducts(supabase, userId),
+        ),
       });
     }
 
@@ -175,6 +193,14 @@ Deno.serve(withTelegramAuth(async (req) => {
         .maybeSingle();
       if (error) throw error;
       if (!data) return fail(404, "Not found");
+
+      const edited = getEditedProducts(body.ingredients);
+      // Старая запись без состава — одно блюдо целиком, продуктом его не считаем
+      const isWholeDish = ingredients.length === 1 &&
+        ingredients[0].name === description;
+      if (edited.size > 0 || !isWholeDish) {
+        await saveUserProducts(supabase, userId, ingredients, edited);
+      }
 
       // Запись уже изменена, поэтому сбой Telegram не делает запрос неудачным
       await updateBotMessage(supabase, userId, language, data)
