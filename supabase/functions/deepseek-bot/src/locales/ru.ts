@@ -150,6 +150,8 @@ export const ru = {
   food_not_found:
     "Не нашёл здесь еды. Пришлите фото блюда или опишите его текстом.",
   calories_burned: "Потрачено {calories}",
+  clarify_keep: "Всё верно",
+  clarify_error: "Не получилось пересчитать. Возможно, вы уже ответили.",
   analysis_edit: "Исправить",
   analysis_delete: "Удалить",
   analysis_delete_confirm: "Да, удалить",

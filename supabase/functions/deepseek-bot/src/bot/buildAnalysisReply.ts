@@ -8,9 +8,11 @@ import { getUserCalculations } from "../db/userProfile.ts";
 import { UserProfile } from "../interfaces/Database.ts";
 import { FoodAnalysis } from "../interfaces/FoodAnalysis.ts";
 import { formatFoodAnalysisMessage } from "../utils/formatFoodAnalysisMessage.ts";
+import { Clarification } from "../utils/clarification.ts";
 import { createI18n, I18n } from "../utils/i18n.ts";
 
 export const DELETE = "analysis_delete";
+export const CLARIFY = "clarify_";
 
 // Сколько первых записей сопровождать подсказкой про исправление
 const EDIT_HINT_RECORDS = 3;
@@ -26,8 +28,27 @@ interface AnalysisReplyParams {
   isEdit: boolean;
 }
 
+const MAX_SHORT_BUTTON = 14;
+
+/** Варианты ответа с разницей в калориях. Короткие стоят в один ряд. */
+function clarificationRows(i18n: I18n, { options }: Clarification) {
+  const buttons = options.map(({ label, delta }, index) => ({
+    text: delta === 0
+      ? `✓ ${label || i18n.t("clarify_keep")}`
+      : `${label} ${delta > 0 ? "+" : "−"}${Math.abs(delta)}`,
+    callback_data: `${CLARIFY}${index}`,
+  }));
+  const isShort = buttons.length <= 3 &&
+    buttons.every(({ text }) => text.length <= MAX_SHORT_BUTTON);
+  return isShort ? [buttons] : buttons.map((button) => [button]);
+}
+
 /** editMessageId — сообщение с едой, состав которой можно исправить. */
-export function analysisKeyboard(i18n: I18n, editMessageId: number | null) {
+export function analysisKeyboard(
+  i18n: I18n,
+  editMessageId: number | null,
+  clarification?: Clarification | null,
+) {
   const open = { text: i18n.t("open_diary"), web_app: { url: WEB_APP_URL } };
   const remove = { text: i18n.t("analysis_delete"), callback_data: DELETE };
   if (editMessageId === null) return { inline_keyboard: [[remove, open]] };
@@ -36,7 +57,13 @@ export function analysisKeyboard(i18n: I18n, editMessageId: number | null) {
     text: i18n.t("analysis_edit"),
     web_app: { url: `${WEB_APP_URL}/?message=${editMessageId}` },
   };
-  return { inline_keyboard: [[edit, remove], [open]] };
+  return {
+    inline_keyboard: [
+      ...(clarification ? clarificationRows(i18n, clarification) : []),
+      [edit, remove],
+      [open],
+    ],
+  };
 }
 
 /** Собирает текст и кнопки ответа. Запись к этому моменту может быть не сохранена. */
@@ -78,6 +105,7 @@ export async function buildAnalysisReply({
       reply_markup: analysisKeyboard(
         createI18n(language),
         isFood ? message.message_id : null,
+        response.clarification,
       ),
     },
   };

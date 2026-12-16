@@ -76,6 +76,9 @@ export function formatFoodAnalysisMessage(
         ? `💡 ${escapeHtml(response.recommendation)}`
         : "",
       formatConfidence(i18n, response),
+      response.clarification
+        ? `❓ ${escapeHtml(response.clarification.question)}`
+        : "",
       hint,
     ];
 
@@ -84,11 +87,12 @@ export function formatFoodAnalysisMessage(
 
 function formatConfidence(
   i18n: ReturnType<typeof createI18n>,
-  { confidence, accuracy_tip }: FoodAnalysis,
+  { confidence, accuracy_tip, clarification }: FoodAnalysis,
 ): string {
   if (!confidence) return "";
   const level = i18n.t(`confidence_${confidence}`);
-  return accuracy_tip && confidence !== "high"
+  // Вопрос с кнопками заменяет совет, что уточнить
+  return accuracy_tip && confidence !== "high" && !clarification
     ? `🎯 ${level}. ${escapeHtml(accuracy_tip)}`
     : `🎯 ${level}`;
 }

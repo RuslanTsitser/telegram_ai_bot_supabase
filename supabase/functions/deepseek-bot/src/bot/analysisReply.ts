@@ -3,7 +3,7 @@ import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { BotConfig } from "../config/botConfig.ts";
 import {
   deleteAnalysisByMessage,
-  isFoodMessage,
+  getFoodByMessage,
 } from "../db/analysisRecords.ts";
 import { getUserMessageId } from "../db/messageRelationships.ts";
 import { logEvent } from "../utils/analytics.ts";
@@ -141,9 +141,13 @@ export async function handleAnalysisDelete(
   };
 
   if (action === DELETE_CANCEL) {
-    const isFood = key !== null && await isFoodMessage(supabase, key);
+    const food = key && await getFoodByMessage(supabase, key);
     await ctx.editMessageReplyMarkup({
-      reply_markup: analysisKeyboard(i18n, isFood ? userMessageId : null),
+      reply_markup: analysisKeyboard(
+        i18n,
+        food ? userMessageId : null,
+        food?.clarification,
+      ),
     });
     await ctx.answerCallbackQuery();
     return true;

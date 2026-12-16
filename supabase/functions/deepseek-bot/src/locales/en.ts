@@ -147,6 +147,8 @@ export const en = {
   food_not_found:
     "I couldn't find any food here. Send a photo of your meal or describe it in text.",
   calories_burned: "Burned {calories}",
+  clarify_keep: "Correct as is",
+  clarify_error: "Could not recalculate. You may have already answered.",
   analysis_edit: "Edit",
   analysis_delete: "Delete",
   analysis_delete_confirm: "Yes, delete",

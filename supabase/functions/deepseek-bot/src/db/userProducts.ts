@@ -30,6 +30,21 @@ export const getUserProducts = (supabase: SupabaseClient, userId: number) =>
     return [];
   });
 
+/** Убирает оценку ИИ, вместо которой пользователь выбрал точный продукт. */
+export async function deleteUnverifiedProduct(
+  supabase: SupabaseClient,
+  userId: number,
+  nameKey: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from("user_products")
+    .delete()
+    .eq("user_id", userId)
+    .eq("name_key", nameKey)
+    .eq("verified", false);
+  if (error) console.error("Error deleting user product:", error);
+}
+
 /** Запоминает продукты блюда. `edited` — названия, значения которых исправил пользователь. */
 export async function saveUserProducts(
   supabase: SupabaseClient,

@@ -29,6 +29,7 @@ import { createI18n } from "../utils/i18n.ts";
 import { selectOptimalPhoto } from "../utils/selectOptimalPhoto.ts";
 import { editAnalysisReply, handleAnalysisDelete } from "./analysisReply.ts";
 import { buildAnalysisReply } from "./buildAnalysisReply.ts";
+import { handleClarificationAnswer } from "./clarificationAnswer.ts";
 import { handleCommand } from "./handleCommands.ts";
 import { handleFoodImageAnalysis } from "./handleFoodImageAnalysis.ts";
 import { handleFoodTextAnalysis } from "./handleFoodTextAnalysis.ts";
@@ -277,6 +278,13 @@ export function setupBotHandlers(
       } else {
         await ctx.answerCallbackQuery(i18n.t("water_error"));
       }
+      return;
+    }
+
+    // Ответ на уточняющий вопрос под анализом
+    if (
+      await handleClarificationAnswer(ctx, config, supabase, i18n, userLanguage)
+    ) {
       return;
     }
 
@@ -544,6 +552,7 @@ export function setupBotHandlers(
             nutrition_score: response.nutrition_score,
             recommendation: response.recommendation,
             ingredients: response.ingredients,
+            clarification: response.clarification ?? null,
             image_file_id: optimalPhoto.file_id,
             user_text: caption,
             has_image: true,
@@ -632,6 +641,7 @@ export function setupBotHandlers(
             nutrition_score: response.nutrition_score,
             recommendation: response.recommendation,
             ingredients: response.ingredients,
+            clarification: response.clarification ?? null,
             user_text: edited.text || "",
             has_image: false,
           };

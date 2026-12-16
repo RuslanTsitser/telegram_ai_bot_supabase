@@ -186,6 +186,8 @@ Deno.serve(withTelegramAuth(async (req) => {
           ingredients,
           ...sumIngredients(ingredients),
           ...review,
+          // Вопрос относился к прежнему составу
+          clarification: null,
         })
         .eq("id", body.analysis_id)
         .eq("user_id", userId)

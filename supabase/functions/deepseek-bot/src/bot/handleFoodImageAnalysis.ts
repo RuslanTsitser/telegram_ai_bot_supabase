@@ -245,6 +245,7 @@ export async function handleFoodImageAnalysis(
             nutrition_score: response.nutrition_score,
             recommendation: response.recommendation,
             ingredients: response.ingredients,
+            clarification: response.clarification ?? null,
             has_image: true,
             image_file_id: optimalPhoto.file_id,
             user_text: caption,

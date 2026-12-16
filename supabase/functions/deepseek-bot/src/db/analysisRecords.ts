@@ -1,4 +1,6 @@
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { Clarification } from "../utils/clarification.ts";
+import { Ingredient, sumIngredients } from "../utils/ingredients.ts";
 
 const TABLES = ["food_analysis", "physical_activities"] as const;
 
@@ -85,16 +87,42 @@ export async function deleteAnalysisByMessage(
   return !failed;
 }
 
-/** Есть ли запись о еде по этому сообщению. */
-export async function isFoodMessage(
+/** Запись о еде по этому сообщению. null — её нет. */
+export async function getFoodByMessage(
   supabase: SupabaseClient,
   key: MessageKey,
-): Promise<boolean> {
-  const { count, error } = await supabase
+) {
+  const { data, error } = await supabase
     .from("food_analysis")
-    .select("*", { count: "exact", head: true })
-    .match(key);
+    .select("ingredients, clarification")
+    .match(key)
+    .maybeSingle();
 
-  if (error) console.error("Error checking food analysis:", error);
-  return (count ?? 0) > 0;
+  if (error) console.error("Error loading food analysis:", error);
+  return data as {
+    ingredients: Ingredient[];
+    clarification: Clarification | null;
+  } | null;
+}
+
+/** Сохраняет состав после ответа на вопрос. null — на него уже ответили. */
+export async function saveClarifiedFood(
+  supabase: SupabaseClient,
+  key: MessageKey,
+  ingredients: Ingredient[],
+) {
+  const { data, error } = await supabase
+    .from("food_analysis")
+    .update({
+      ingredients,
+      ...sumIngredients(ingredients),
+      clarification: null,
+    })
+    .match(key)
+    .not("clarification", "is", null)
+    .select()
+    .maybeSingle();
+
+  if (error) console.error("Error saving clarified food:", error);
+  return data;
 }

@@ -49,16 +49,26 @@ export function getFoodImagePrompt(
   - "low": состав скрыт или угадан (суп, соус, начинка, выпечка), фото неясное, нет ориентиров размера
 - accuracy_tip: что пользователю уточнить именно в этом блюде, чтобы оценка стала точнее. Назови то, что сильнее всего меняет калории. Одно предложение до 80 символов, например: "Укажите вес риса и сколько было масла". При "high" пустая строка.
 - burned_calories: 0.
+- clarification: один вопрос пользователю, ответ на который сильнее всего изменит калории. Его покажут с кнопками.
+  - kind: "mass", если неясен вес продукта или количество масла, соуса, сахара. "type", если неясен сам продукт: жирность мяса, фарша, творога или сыра, напиток с сахаром или без. "none", если спрашивать не о чем.
+  - Не спрашивай о том, что пользователь уже написал или что видно на фото.
+  - question: короткий вопрос до 60 символов, например "Мясо жирное?" или "Сколько было масла?"
+  - ingredient: номер продукта в ingredients, начиная с 1. Если спрашиваешь о масле или соусе, которых не видно, но они обычны для блюда, сначала добавь их в ingredients с обычным весом.
+  - current_label: ответ, который совпадает с твоей оценкой, до 15 символов: "Среднее"
+  - options: 1–3 других ответа. label до 15 символов: "Постное", "Без масла".
+  - Для "mass" укажи в mass вес продукта при этом ответе, 0 — продукта не было. name пустой, остальные числа 0.
+  - Для "type" укажи name точного продукта, например "Говядина жирная жареная", и его значения НА 100 Г готового продукта. mass: 0.
+  - Для "none" question и current_label пустые, ingredient: 0, options: пустой список.
 
 ${INGREDIENT_FIELDS}${getProductsPrompt(products)}
 
 ДЛЯ АКТИВНОСТИ:
 - description: вид активности, время и дистанция, если они известны. Например: "Бег 3 км, 16 минут".
 - burned_calories: потраченные калории. Считай по MET и данным профиля, если они есть.
-- ingredients: пустой список, nutrition_score: 0, recommendation: "", confidence: "medium", accuracy_tip: "".
+- ingredients: пустой список, nutrition_score: 0, recommendation: "", confidence: "medium", accuracy_tip: "", clarification с kind "none".
 
 Если на фото и в тексте нет ни еды, ни активности, верни content_type "food" и пустой ingredients.${profileInfo}
 
-Верни только JSON с полями content_type, description, ingredients, burned_calories, nutrition_score, recommendation, confidence, accuracy_tip.
+Верни только JSON с полями content_type, description, ingredients, burned_calories, nutrition_score, recommendation, confidence, accuracy_tip, clarification.
 Пиши на языке с кодом ${languageCode}.`;
 }

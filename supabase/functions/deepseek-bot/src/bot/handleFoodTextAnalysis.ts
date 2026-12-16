@@ -300,6 +300,7 @@ export async function handleFoodTextAnalysis(
             nutrition_score: response.nutrition_score,
             recommendation: response.recommendation,
             ingredients: response.ingredients,
+            clarification: response.clarification ?? null,
             has_image: false,
             user_text: ctx.message.text,
           };

@@ -1,3 +1,4 @@
+import { Clarification } from "../utils/clarification.ts";
 import { Ingredient } from "../utils/ingredients.ts";
 
 // Интерфейсы для базы данных
@@ -19,6 +20,7 @@ export interface FoodAnalysisData {
   nutrition_score: number;
   recommendation: string;
   ingredients: Ingredient[];
+  clarification: Clarification | null;
   has_image: boolean;
   image_file_id?: string;
   user_text: string;

@@ -195,6 +195,9 @@ export const Profile: React.FC<ProfileProps> = ({ userId, active, profile, goals
                     </div>
                 )}
             </form>
+            <p className="version">
+                {t('version')} {__APP_VERSION__}, {new Date(__BUILD_TIME__).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' })}
+            </p>
         </List>
     );
 };

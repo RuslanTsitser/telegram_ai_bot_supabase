@@ -1,3 +1,4 @@
+import { Clarification } from "../utils/clarification.ts";
 import { Ingredient } from "../utils/ingredients.ts";
 
 export const CONFIDENCE_LEVELS = ["high", "medium", "low"] as const;
@@ -20,5 +21,7 @@ export interface FoodAnalysis {
   confidence?: typeof CONFIDENCE_LEVELS[number];
   /** Что уточнить, чтобы оценка стала точнее. */
   accuracy_tip?: string;
+  /** Вопрос с вариантами ответа. null — уточнять нечего. */
+  clarification?: Clarification | null;
   error?: string;
 }

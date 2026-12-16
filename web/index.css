@@ -52,6 +52,14 @@ main {
     color: var(--tgui--hint_color);
 }
 
+.version {
+    margin: 0;
+    padding: 8px 20px;
+    font-size: 14px;
+    text-align: center;
+    color: var(--tgui--hint_color);
+}
+
 .value {
     white-space: nowrap;
 }

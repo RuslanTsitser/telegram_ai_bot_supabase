@@ -2,7 +2,8 @@ import { CONFIDENCE_LEVELS, FoodAnalysis } from "../interfaces/FoodAnalysis.ts";
 import { getFoodImagePrompt } from "../prompts/foodImagePrompt.ts";
 import { getImageUrlFromTelegram } from "../telegram/getImageUrlFromTelegram.ts";
 import { createI18n } from "../utils/i18n.ts";
-import { sumIngredients } from "../utils/ingredients.ts";
+import { buildClarification } from "../utils/clarification.ts";
+import { NUTRIENTS, sumIngredients } from "../utils/ingredients.ts";
 import { UserProduct } from "../utils/userProducts.ts";
 import { askModel } from "./askModel.ts";
 import {
@@ -10,6 +11,34 @@ import {
   normalizeScore,
   parseIngredients,
 } from "./ingredients.ts";
+
+const CLARIFICATION_SCHEMA = {
+  type: "object",
+  properties: {
+    kind: { type: "string", enum: ["none", "mass", "type"] },
+    question: { type: "string" },
+    ingredient: { type: "integer" },
+    current_label: { type: "string" },
+    options: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          label: { type: "string" },
+          name: { type: "string" },
+          mass: { type: "number" },
+          ...Object.fromEntries(
+            NUTRIENTS.map((key) => [key, { type: "number" }]),
+          ),
+        },
+        required: ["label", "name", "mass", ...NUTRIENTS],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["kind", "question", "ingredient", "current_label", "options"],
+  additionalProperties: false,
+};
 
 const ANALYSIS_SCHEMA = {
   type: "object",
@@ -22,6 +51,7 @@ const ANALYSIS_SCHEMA = {
     recommendation: { type: "string" },
     confidence: { type: "string", enum: CONFIDENCE_LEVELS },
     accuracy_tip: { type: "string" },
+    clarification: CLARIFICATION_SCHEMA,
   },
   required: [
     "content_type",
@@ -32,6 +62,7 @@ const ANALYSIS_SCHEMA = {
     "recommendation",
     "confidence",
     "accuracy_tip",
+    "clarification",
   ],
   additionalProperties: false,
 };
@@ -110,6 +141,14 @@ export async function handleFoodImage(
       ),
       accuracy_tip: String(answer.accuracy_tip ?? "").trim(),
       ingredients,
+      // Если часть продуктов отсеялась, номер в вопросе указывает не туда
+      clarification: ingredients.length === answer.ingredients.length
+        ? buildClarification(
+          answer.clarification,
+          ingredients,
+          answer.confidence === "high",
+        )
+        : null,
     };
   } catch (error) {
     console.error("Error processing food image:", error);
