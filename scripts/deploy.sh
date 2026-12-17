@@ -2,4 +2,4 @@
 
 function=$1
 
-supabase functions deploy $function --project-ref cmztehabpooymgggejgg --no-verify-jwt
+bash "$(dirname "${BASH_SOURCE[0]}")/sb.sh" functions deploy $function --project-ref cmztehabpooymgggejgg --no-verify-jwt
