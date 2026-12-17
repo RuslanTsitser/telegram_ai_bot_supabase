@@ -67,7 +67,9 @@ export function buildClarification(
     const label = text(option?.label, MAX_LABEL);
     if (!label) return [];
 
-    const isRemoved = kind === "mass" && Number(option.mass) === 0;
+    // Модель путает и вес 0, и отметку: убираем продукт, только если они сошлись
+    const isRemoved = kind === "mass" && option.is_absent === true &&
+      !(Number(option.mass) > 0);
     if (isRemoved && ingredients.length === 1) return [];
     const [ingredient] = isRemoved ? [null] : sanitizeIngredients([
       kind === "mass" ? { ...current, mass: option.mass } : {
@@ -84,6 +86,12 @@ export function buildClarification(
     return isUseful ? [{ label, delta, ingredient }] : [];
   }).slice(0, MAX_OPTIONS - 1);
 
+  // Калорий может не быть только в одном ответе, иначе модель их не указала
+  const empty = options.filter((option: ClarificationOption) =>
+    calories(option.ingredient) === 0
+  );
+  if (empty.length > 1) return null;
+
   const total = sumIngredients(ingredients).calories;
   const largest = Math.max(
     0,
@@ -98,7 +106,8 @@ export function buildClarification(
     options: [
       ...options,
       {
-        label: text(raw.current_label, MAX_LABEL),
+        // Подпись «Всё верно» ставит бот на языке пользователя
+        label: "",
         delta: 0,
         ingredient: current,
       },

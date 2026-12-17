@@ -1,7 +1,9 @@
 // Иначе зависший запрос оставит в чате вечное «Анализирую…»
-const TIMEOUT_MS = 90_000;
+const TIMEOUT_MS = 60_000;
 
-const MODEL = Deno.env.get("FOOD_MODEL") || "gpt-4o-mini";
+const MODEL = Deno.env.get("FOOD_MODEL") || "gpt-6-luna";
+// Провайдер иногда отключает отдельные модели, эта отвечает стабильнее
+const FALLBACK_MODEL = "gpt-4o-mini";
 
 type Content =
   | string
@@ -19,6 +21,22 @@ export async function askModel(
   schema: Record<string, unknown>,
   // deno-lint-ignore no-explicit-any
 ): Promise<any> {
+  if (MODEL === FALLBACK_MODEL) return await ask(MODEL, system, user, schema);
+  try {
+    return await ask(MODEL, system, user, schema);
+  } catch (error) {
+    console.warn(`${MODEL} failed, using ${FALLBACK_MODEL}:`, error);
+    return await ask(FALLBACK_MODEL, system, user, schema);
+  }
+}
+
+async function ask(
+  model: string,
+  system: string,
+  user: Content,
+  schema: Record<string, unknown>,
+  // deno-lint-ignore no-explicit-any
+): Promise<any> {
   const send = (options: Record<string, unknown>) =>
     fetch("https://api.piapi.ai/v1/chat/completions", {
       method: "POST",
@@ -28,7 +46,7 @@ export async function askModel(
         "Authorization": `Bearer ${Deno.env.get("PIAPI_KEY")}`,
       },
       body: JSON.stringify({
-        model: MODEL,
+        model,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
@@ -39,6 +57,8 @@ export async function askModel(
 
   let response = await send({
     temperature: 0,
+    // Долгие рассуждения заметно замедляют ответ, а точность почти не меняют
+    ...(/^gpt-[5-9]/.test(model) ? { reasoning_effort: "low" } : {}),
     response_format: {
       type: "json_schema",
       json_schema: { name: "answer", strict: true, schema },

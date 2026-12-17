@@ -18,25 +18,25 @@ const CLARIFICATION_SCHEMA = {
     kind: { type: "string", enum: ["none", "mass", "type"] },
     question: { type: "string" },
     ingredient: { type: "integer" },
-    current_label: { type: "string" },
     options: {
       type: "array",
       items: {
         type: "object",
         properties: {
           label: { type: "string" },
+          is_absent: { type: "boolean" },
           name: { type: "string" },
           mass: { type: "number" },
           ...Object.fromEntries(
             NUTRIENTS.map((key) => [key, { type: "number" }]),
           ),
         },
-        required: ["label", "name", "mass", ...NUTRIENTS],
+        required: ["label", "is_absent", "name", "mass", ...NUTRIENTS],
         additionalProperties: false,
       },
     },
   },
-  required: ["kind", "question", "ingredient", "current_label", "options"],
+  required: ["kind", "question", "ingredient", "options"],
   additionalProperties: false,
 };
 
