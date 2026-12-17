@@ -255,6 +255,8 @@ main span[aria-hidden="true"]:first-child {
 
 .photo {
     aspect-ratio: 4 / 3;
+    /* Верхние углы карточки скругляет Telegram UI, картинка не должна из них выходить */
+    overflow: hidden;
     background: var(--tgui--secondary_fill);
 }
 
