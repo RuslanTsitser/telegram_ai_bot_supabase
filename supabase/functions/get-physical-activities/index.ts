@@ -90,12 +90,50 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Получаем user по telegram_user_id и timezone из профиля
-    const { data: user, error: userError } = await supabase
-      .from("users")
-      .select("id")
-      .eq("telegram_user_id", parseInt(telegramUserId))
-      .single();
+    // База далеко от функции, поэтому запросы идут одновременно, а не по очереди
+    const timezoneRequest = Promise.resolve(
+      supabase
+        .from("user_profiles")
+        .select("timezone")
+        .eq("telegram_user_id", parseInt(telegramUserId))
+        .maybeSingle(),
+    ).then(({ data }) => data?.timezone ?? "UTC");
+
+    // Фильтры по датам: start_date и end_date — даты в часовом поясе пользователя
+    const loadActivities = async () => {
+      const zone = startDate || endDate ? await timezoneRequest : "UTC";
+      let query = supabase
+        .from("physical_activities")
+        .select(
+          "id, description, calories, recommendation, has_image, created_at",
+        )
+        .eq("user_id", parseInt(telegramUserId))
+        .order("created_at", { ascending: false });
+      if (startDate) {
+        query = query.gte(
+          "created_at",
+          getDateBoundsInUTC(startDate, zone).start,
+        );
+      }
+      if (endDate) {
+        query = query.lte("created_at", getDateBoundsInUTC(endDate, zone).end);
+      }
+      return await query;
+    };
+
+    const [
+      { data: user, error: userError },
+      timezone,
+      { data: activities, error },
+    ] = await Promise.all([
+      supabase
+        .from("users")
+        .select("id")
+        .eq("telegram_user_id", parseInt(telegramUserId))
+        .single(),
+      timezoneRequest,
+      loadActivities(),
+    ]);
 
     if (userError || !user) {
       return new Response(
@@ -111,36 +149,6 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
         },
       );
     }
-
-    const { data: profile } = await supabase
-      .from("user_profiles")
-      .select("timezone")
-      .eq("telegram_user_id", parseInt(telegramUserId))
-      .maybeSingle();
-
-    const timezone = profile?.timezone ?? "UTC";
-
-    // Строим запрос - выбираем только необходимые поля
-    let query = supabase
-      .from("physical_activities")
-      .select(
-        "id, description, calories, recommendation, has_image, created_at",
-      )
-      .eq("user_id", parseInt(telegramUserId))
-      .order("created_at", { ascending: false });
-
-    // Фильтры по датам: start_date и end_date — даты в часовом поясе пользователя
-    if (startDate) {
-      const bounds = getDateBoundsInUTC(startDate, timezone);
-      query = query.gte("created_at", bounds.start);
-    }
-    if (endDate) {
-      const bounds = getDateBoundsInUTC(endDate, timezone);
-      query = query.lte("created_at", bounds.end);
-    }
-
-    // Получаем все данные и всегда группируем
-    const { data: activities, error } = await query;
 
     if (error) {
       throw error;

@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Cell, List, Placeholder, Section } from '@telegram-apps/telegram-ui';
 import { LocalizationContext } from '../i18n/LocalizationContext';
 import { confirmAction, haptic, useBackButton } from '../services/telegram';
@@ -47,7 +47,7 @@ export const Records = <T extends RecordItem>({
 }: RecordsProps<T>) => {
     const { t, language } = useContext(LocalizationContext);
     const { logEvent } = useAnalytics();
-    const feed = usePeriodFeed(load);
+    const feed = usePeriodFeed(load, `${type}-feed`);
     const [selected, setSelected] = useState<T | null>(initialItem ?? null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -66,6 +66,18 @@ export const Records = <T extends RecordItem>({
         setSelected(item);
         updateItem(item);
     }, [updateItem]);
+
+    // Открыли запись из прошлого запуска, а с сервера пришла новая версия
+    const [detailsVersion, setDetailsVersion] = useState(0);
+    useEffect(() => {
+        if (!selected || hasChanges.current) return;
+        const fresh = feed.current?.items.find(item => item.id === selected.id);
+        const isSame = !fresh || (Object.keys(fresh) as (keyof T)[])
+            .every(key => JSON.stringify(fresh[key]) === JSON.stringify(selected[key]));
+        if (isSame) return;
+        setSelected(fresh);
+        setDetailsVersion(version => version + 1);
+    }, [feed.current, selected]);
 
     const close = () => {
         hasChanges.current = false;
@@ -106,7 +118,7 @@ export const Records = <T extends RecordItem>({
                     <Cell multiline subtitle={time(selected)}>{selected.description}</Cell>
                     {!renderDetails && <Cell after={calories(selected)}>{t('calories')}</Cell>}
                 </Section>
-                {renderDetails?.(selected, { onSaved, onChanged })}
+                <React.Fragment key={detailsVersion}>{renderDetails?.(selected, { onSaved, onChanged })}</React.Fragment>
                 {selected.recommendation && (
                     <Section header={t('recommendation')}>
                         <p className="text">{selected.recommendation}</p>

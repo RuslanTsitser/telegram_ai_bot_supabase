@@ -16,6 +16,7 @@ interface FoodProps {
     goals: Goals;
     isProfileComplete: boolean;
     timezone?: string;
+    zoneVersion: number;
 }
 
 // Кнопка «Исправить» в чате открывает приложение с номером сообщения
@@ -23,7 +24,7 @@ const openedMessageId = new URLSearchParams(window.location.search).get('message
 
 const MACROS = ['protein', 'carbs', 'fats'] as const;
 
-export const Food: React.FC<FoodProps> = ({ userId, active, goals, isProfileComplete, timezone }) => {
+export const Food: React.FC<FoodProps> = ({ userId, active, goals, isProfileComplete, timezone, zoneVersion }) => {
     const { t, language } = useContext(LocalizationContext);
     const { logEvent } = useAnalytics();
 
@@ -40,13 +41,14 @@ export const Food: React.FC<FoodProps> = ({ userId, active, goals, isProfileComp
     }, []);
 
     const load = useCallback(async (groupBy: GroupBy, page: number) => {
-        const result = await fetchFoodAnalyses({ telegram_user_id: userId, group_by: groupBy, page, timezone });
+        const result = await fetchFoodAnalyses({ telegram_user_id: userId, group_by: groupBy, page });
         return {
             periods: result.grouped_data.map(g => ({ period: g.period, items: g.analyses })),
             page: result.current_page,
             totalPages: result.total_pages,
         };
-    }, [userId, timezone]);
+        // Записи по дням раскладывает сервер, после смены часового пояса нужны новые
+    }, [userId, zoneVersion]);
 
     const renderSummary = (items: Analysis[], groupBy: GroupBy) => {
         // Для недели и месяца показываем среднее по дням, в которых есть записи

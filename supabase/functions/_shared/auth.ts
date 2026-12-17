@@ -99,6 +99,8 @@ function errorResponse(status: number, error: string): Response {
 function withCors(response: Response): Response {
   const headers = new Headers(response.headers);
   headers.set("Access-Control-Allow-Headers", ALLOW_HEADERS);
+  // Иначе браузер перед каждым запросом спрашивает разрешение заново
+  headers.set("Access-Control-Max-Age", "7200");
   return new Response(response.body, { status: response.status, headers });
 }
 

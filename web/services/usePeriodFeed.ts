@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GroupBy } from '../types';
+import { readStored, writeStored } from './storage';
 import { onForeground } from './telegram';
 
 export interface Period<T> {
@@ -24,6 +25,9 @@ type Entries<T> = Partial<Record<GroupBy, Entry<T>>>;
 // Данные моложе этого срока при переключении не обновляются
 const FRESH_MS = 60_000;
 
+// Столько последних дней сохраняется до следующего запуска: это первая страница
+const STORED_DAYS = 5;
+
 const newSession = () => ({
     loadedAt: {} as Partial<Record<GroupBy, number>>,
     inFlight: new Set<GroupBy>(),
@@ -46,13 +50,18 @@ const mergeFirstPage = <T>(prev: Entry<T> | undefined, fresh: FeedPage<T>): Entr
 /**
  * Листает периоды от новых к старым и подгружает следующие страницы заранее.
  * День, неделя и месяц хранятся отдельно: при переключении данные видны сразу
- * и при необходимости обновляются в фоне.
+ * и при необходимости обновляются в фоне. Последние дни хранятся под именем
+ * `storageKey` и видны сразу при следующем запуске.
  */
 export const usePeriodFeed = <T extends { id: string }>(
     load: (groupBy: GroupBy, page: number) => Promise<FeedPage<T>>,
+    storageKey: string,
 ) => {
     const [groupBy, setGroupBy] = useState(GroupBy.Day);
-    const [entries, setEntries] = useState<Entries<T>>({});
+    const [entries, setEntries] = useState<Entries<T>>(() => {
+        const feed = readStored<FeedPage<T>>(storageKey);
+        return feed ? { [GroupBy.Day]: { feed, index: 0 } } : {};
+    });
     const [errors, setErrors] = useState<Partial<Record<GroupBy, string>>>({});
     const session = useRef(newSession());
     // Растёт при каждой правке: ответ, запрошенный до неё, уже устарел
@@ -85,8 +94,16 @@ export const usePeriodFeed = <T extends { id: string }>(
         }
     }, [load]);
 
-    // Другой пользователь или часовой пояс: прежние данные не подходят
+    const days = entries[GroupBy.Day]?.feed;
     useEffect(() => {
+        if (days) writeStored(storageKey, { ...days, periods: days.periods.slice(0, STORED_DAYS), page: 1 });
+    }, [days, storageKey]);
+
+    // Другой пользователь или часовой пояс: прежние данные не подходят
+    const loadedWith = useRef(load);
+    useEffect(() => {
+        if (loadedWith.current === load) return;
+        loadedWith.current = load;
         session.current = newSession();
         setEntries({});
         setErrors({});

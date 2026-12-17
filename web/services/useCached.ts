@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { readStored, writeStored } from './storage';
 import { onForeground } from './telegram';
 
 const cache = new Map<string, unknown>();
 
 /**
  * Показывает сохранённые данные сразу, а свежие загружает в фоне.
- * Кэш живёт, пока открыто приложение. `key` и `load` относятся к одному экрану и пользователю.
+ * Кэш живёт, пока открыто приложение, а с `persist` и до следующего запуска. `key` и `load` относятся к одному экрану и пользователю.
  */
-export const useCached = <T>(key: string, load: () => Promise<T>) => {
-    const [data, setData] = useState(() => cache.get(key) as T | undefined);
+export const useCached = <T>(key: string, load: () => Promise<T>, { persist = false } = {}) => {
+    const [data, setData] = useState(() => {
+        if (persist && !cache.has(key)) {
+            const stored = readStored<T>(key);
+            if (stored !== undefined) cache.set(key, stored);
+        }
+        return cache.get(key) as T | undefined;
+    });
     const [error, setError] = useState<string | null>(null);
     const loadRef = useRef(load);
     loadRef.current = load;
@@ -18,7 +25,8 @@ export const useCached = <T>(key: string, load: () => Promise<T>) => {
     const store = useCallback((value: T) => {
         cache.set(key, value);
         setData(value);
-    }, [key]);
+        if (persist) writeStored(key, value);
+    }, [key, persist]);
 
     useEffect(() => {
         let cancelled = false;
@@ -27,7 +35,8 @@ export const useCached = <T>(key: string, load: () => Promise<T>) => {
             try {
                 const fresh = await loadRef.current();
                 if (cancelled || requested !== version.current) return;
-                store(fresh);
+                // Те же данные не заменяем, иначе сбросится форма, которую сейчас правят
+                if (JSON.stringify(fresh) !== JSON.stringify(cache.get(key))) store(fresh);
                 setError(null);
             } catch (err) {
                 if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -39,7 +48,7 @@ export const useCached = <T>(key: string, load: () => Promise<T>) => {
             cancelled = true;
             unsubscribe();
         };
-    }, [store]);
+    }, [key, store]);
 
     const update = useCallback((change: (prev: T) => T) => {
         version.current++;

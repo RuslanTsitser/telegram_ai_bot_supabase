@@ -7,18 +7,26 @@ import { GroupBy, PhysicalActivity } from '../types';
 import { formatNumber } from '../utils/format';
 import { Records } from './Records';
 
-export const Activities: React.FC<{ userId: string; active: boolean; timezone?: string }> = ({ userId, active, timezone }) => {
+interface ActivitiesProps {
+    userId: string;
+    active: boolean;
+    timezone?: string;
+    zoneVersion: number;
+}
+
+export const Activities: React.FC<ActivitiesProps> = ({ userId, active, timezone, zoneVersion }) => {
     const { t, language } = useContext(LocalizationContext);
     const { logEvent } = useAnalytics();
 
     const load = useCallback(async (groupBy: GroupBy, page: number) => {
-        const result = await fetchPhysicalActivities({ telegram_user_id: userId, group_by: groupBy, page, timezone });
+        const result = await fetchPhysicalActivities({ telegram_user_id: userId, group_by: groupBy, page });
         return {
             periods: result.grouped_data.map(g => ({ period: g.period, items: g.activities })),
             page: result.current_page,
             totalPages: result.total_pages,
         };
-    }, [userId, timezone]);
+        // Записи по дням раскладывает сервер, после смены часового пояса нужны новые
+    }, [userId, zoneVersion]);
 
     return (
         <Records<PhysicalActivity>

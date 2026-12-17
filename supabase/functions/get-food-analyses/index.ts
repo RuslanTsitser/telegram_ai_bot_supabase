@@ -100,12 +100,51 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Получаем user по telegram_user_id и timezone из профиля
-    const { data: user, error: userError } = await supabase
-      .from("users")
-      .select("id")
-      .eq("telegram_user_id", parseInt(telegramUserId))
-      .single();
+    // База далеко от функции, поэтому запросы идут одновременно, а не по очереди
+    const timezoneRequest = Promise.resolve(
+      supabase
+        .from("user_profiles")
+        .select("timezone")
+        .eq("telegram_user_id", parseInt(telegramUserId))
+        .maybeSingle(),
+    ).then(({ data }) => data?.timezone ?? "UTC");
+
+    // Фильтры по датам: start_date и end_date — даты в часовом поясе пользователя
+    const loadAnalyses = async () => {
+      const zone = startDate || endDate ? await timezoneRequest : "UTC";
+      const from = startDate && getDateBoundsInUTC(startDate, zone).start;
+      const to = endDate && getDateBoundsInUTC(endDate, zone).end;
+
+      return await loadAll<FoodAnalysisData>((first, last) => {
+        let query = supabase
+          .from("food_analysis")
+          .select(
+            "id, description, mass, calories, protein, carbs, sugar, fats, saturated_fats, fiber, nutrition_score, recommendation, ingredients, has_image, created_at",
+          )
+          .eq("user_id", parseInt(telegramUserId));
+        if (from) query = query.gte("created_at", from);
+        if (to) query = query.lte("created_at", to);
+
+        return query
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(first, last);
+      });
+    };
+
+    const [
+      { data: user, error: userError },
+      timezone,
+      { data: analyses, error },
+    ] = await Promise.all([
+      supabase
+        .from("users")
+        .select("id")
+        .eq("telegram_user_id", parseInt(telegramUserId))
+        .single(),
+      timezoneRequest,
+      loadAnalyses(),
+    ]);
 
     if (userError || !user) {
       return new Response(
@@ -121,35 +160,6 @@ Deno.serve(withTelegramAuth(async (req: Request) => {
         },
       );
     }
-
-    const { data: profile } = await supabase
-      .from("user_profiles")
-      .select("timezone")
-      .eq("telegram_user_id", parseInt(telegramUserId))
-      .maybeSingle();
-
-    const timezone = profile?.timezone ?? "UTC";
-
-    // Фильтры по датам: start_date и end_date — даты в часовом поясе пользователя
-    const from = startDate && getDateBoundsInUTC(startDate, timezone).start;
-    const to = endDate && getDateBoundsInUTC(endDate, timezone).end;
-
-    // Получаем все данные и всегда группируем
-    const { data: analyses, error } = await loadAll((first, last) => {
-      let query = supabase
-        .from("food_analysis")
-        .select(
-          "id, description, mass, calories, protein, carbs, sugar, fats, saturated_fats, fiber, nutrition_score, recommendation, ingredients, has_image, created_at",
-        )
-        .eq("user_id", parseInt(telegramUserId));
-      if (from) query = query.gte("created_at", from);
-      if (to) query = query.lte("created_at", to);
-
-      return query
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(first, last);
-    });
 
     if (error) {
       throw error;
