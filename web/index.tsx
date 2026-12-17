@@ -5,9 +5,11 @@ import './index.css';
 import App from './App';
 import { LocalizationProvider } from './i18n/LocalizationContext';
 import { AnalyticsProvider } from './analytics/AnalyticsContext';
+import { initFields } from './services/fields';
 import { initTelegram } from './services/telegram';
 
 initTelegram();
+initFields();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

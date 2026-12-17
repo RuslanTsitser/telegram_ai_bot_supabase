@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Button, Cell, IconButton, Section } from '@telegram-apps/telegram-ui';
+import { Button, Cell, Section } from '@telegram-apps/telegram-ui';
 import { useAnalytics } from '../analytics/AnalyticsContext';
 import { LocalizationContext } from '../i18n/LocalizationContext';
 import { estimateIngredients, saveIngredients } from '../services/api';
@@ -7,7 +7,7 @@ import { haptic } from '../services/telegram';
 import { Analysis, Ingredient } from '../types';
 import { formatNumber } from '../utils/format';
 import { formatMacros, getIngredients, NUTRIENTS, sumIngredients } from '../utils/ingredients';
-import { DeleteIcon } from './icons';
+import { MassStepper } from './MassStepper';
 import { ProductEditor } from './ProductEditor';
 
 interface FoodDetailsProps {
@@ -114,29 +114,10 @@ export const FoodDetails: React.FC<FoodDetailsProps> = ({ item, onSaved, onChang
                                 ingredient.verified && t('verifiedProduct'),
                             ].filter(Boolean).join(' · ')}
                             after={
-                                <div className="controls tight">
-                                    <label className="mass">
-                                        <input
-                                            className="field" type="number" inputMode="decimal" min="1" max="10000" step="any"
-                                            aria-label={`${t('mass')}: ${ingredient.name}`} disabled={busy !== null}
-                                            value={ingredient.mass || ''}
-                                            onChange={e => change(draft.map(i =>
-                                                i.key === ingredient.key ? { ...i, mass: Math.max(Number(e.target.value), 0) } : i))}
-                                        />
-                                        {t('g')}
-                                    </label>
-                                    <IconButton
-                                        mode="plain" size="m" className="delete"
-                                        disabled={busy !== null || draft.length === 1}
-                                        aria-label={`${t('delete')}: ${ingredient.name}`}
-                                        onClick={() => {
-                                            change(draft.filter(i => i.key !== ingredient.key));
-                                            setProductsChanged(true);
-                                        }}
-                                    >
-                                        <DeleteIcon />
-                                    </IconButton>
-                                </div>
+                                <MassStepper
+                                    name={ingredient.name} value={ingredient.mass} disabled={busy !== null}
+                                    onChange={mass => change(draft.map(i => i.key === ingredient.key ? { ...i, mass } : i))}
+                                />
                             }
                         >
                             <button
@@ -153,6 +134,12 @@ export const FoodDetails: React.FC<FoodDetailsProps> = ({ item, onSaved, onChang
                                 onSave={values => {
                                     change(draft.map(i => i.key === ingredient.key
                                         ? { ...i, ...values, verified: true, edited: true } : i));
+                                    setOpenKey(null);
+                                }}
+                                canDelete={draft.length > 1}
+                                onDelete={() => {
+                                    change(draft.filter(i => i.key !== ingredient.key));
+                                    setProductsChanged(true);
                                     setOpenKey(null);
                                 }}
                             />

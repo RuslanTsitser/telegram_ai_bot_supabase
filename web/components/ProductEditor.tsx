@@ -13,13 +13,15 @@ interface ProductEditorProps {
     product: Product;
     busy?: boolean;
     onSave: (values: Pick<Ingredient, 'name' | Nutrient>) => void;
+    canDelete?: boolean;
+    onDelete?: () => void;
 }
 
 /**
  * Название и пищевая ценность продукта на 100 г. Если известен вес до готовки,
  * значения показаны для сухого или сырого продукта, как на упаковке.
  */
-export const ProductEditor: React.FC<ProductEditorProps> = ({ product, busy, onSave }) => {
+export const ProductEditor: React.FC<ProductEditorProps> = ({ product, busy, onSave, canDelete = true, onDelete }) => {
     const { t } = useContext(LocalizationContext);
     const id = useId();
     const ratio = product.raw_ratio || 1;
@@ -58,6 +60,14 @@ export const ProductEditor: React.FC<ProductEditorProps> = ({ product, busy, onS
                 </React.Fragment>
             ))}
             <Button type="submit" size="m" mode="bezeled" stretched loading={busy} disabled={busy}>{t('done')}</Button>
+            {onDelete && (
+                <Button
+                    type="button" size="m" mode="plain" stretched className="delete"
+                    disabled={busy || !canDelete} onClick={onDelete}
+                >
+                    {t('delete')}
+                </Button>
+            )}
         </form>
     );
 };

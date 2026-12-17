@@ -17,7 +17,7 @@ body {
     display: flex;
     flex-direction: column;
     /* Видимая высота окна Telegram: webview бывает выше неё */
-    height: min(var(--tg-viewport-stable-height, 100dvh), 100dvh);
+    height: min(var(--tg-viewport-stable-height, 100dvh), 100dvh, var(--visible-height, 100dvh));
     background: var(--tgui--secondary_bg_color);
     font-family: var(--tgui--font-family);
     font-size: 17px;
@@ -36,6 +36,11 @@ main {
     position: static;
     flex-shrink: 0;
     padding-bottom: var(--safe-bottom);
+}
+
+/* Клавиатура открыта: место нужнее полю */
+.keyboard .tabbar {
+    display: none;
 }
 
 .tabbar button {
@@ -62,6 +67,11 @@ main {
 
 .value {
     white-space: nowrap;
+}
+
+/* Слой волны от нажатия в Telegram UI на Android лежит поверх ячейки и не пропускал нажатия к полям и кнопкам в ней */
+main span[aria-hidden="true"]:first-child {
+    pointer-events: none;
 }
 
 /* Ячейка-кнопка: сбрасываем стили браузера */
@@ -151,10 +161,6 @@ main {
     gap: 8px;
 }
 
-.controls.tight {
-    gap: 0;
-}
-
 .mass {
     display: flex;
     align-items: center;
@@ -162,7 +168,28 @@ main {
 }
 
 .mass input[type="number"].field {
-    width: 64px;
+    width: 42px;
+    padding: 0;
+}
+
+.stepper {
+    display: flex;
+    align-items: center;
+    border-radius: 12px;
+    background: var(--tgui--secondary_fill);
+}
+
+.step.step {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    /* Удержание не должно выделять текст, а частые нажатия увеличивать страницу */
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .add-product {
@@ -198,6 +225,10 @@ main {
     column-gap: 12px;
     padding: 4px 20px 16px;
     background: var(--tgui--secondary_fill);
+}
+
+.product-editor > .field {
+    justify-self: end;
 }
 
 .product-editor > .hint,
