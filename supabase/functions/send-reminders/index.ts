@@ -86,7 +86,8 @@ function getRandomMessage(type: "water" | "meal", language: string): string {
 // Результат отправки сообщения
 interface SendMessageResult {
   success: boolean;
-  isBlocked: boolean; // true если пользователь заблокировал бота (ошибка 403)
+  /** Чат недоступен: бот заблокирован, аккаунт удалён или чата нет. */
+  isBlocked: boolean;
 }
 
 // Функция для пометки пользователя как неактивного
@@ -103,7 +104,9 @@ async function markUserAsInactive(telegramUserId: number): Promise<void> {
         error,
       );
     } else {
-      console.log(`User ${telegramUserId} marked as inactive (bot blocked)`);
+      console.log(
+        `User ${telegramUserId} marked as inactive (chat unavailable)`,
+      );
     }
   } catch (error) {
     console.error(
@@ -160,8 +163,11 @@ async function sendTelegramMessage(
       const errorData = await response.json();
       console.error(`Failed to send message to ${telegramUserId}:`, errorData);
 
-      // Проверяем, является ли ошибка блокировкой бота (403)
-      const isBlocked = errorData.error_code === 403;
+      // 403 — бот заблокирован или аккаунт удалён, 400 — чата больше нет.
+      // Пишем снова, когда пользователь сам напишет боту.
+      const isBlocked = errorData.error_code === 403 ||
+        (errorData.error_code === 400 &&
+          /chat not found/i.test(errorData.description ?? ""));
 
       if (isBlocked) {
         // Помечаем пользователя как неактивного
@@ -518,7 +524,7 @@ async function processReminders(): Promise<void> {
           error_message: result.success
             ? null
             : result.isBlocked
-            ? "Bot was blocked by the user"
+            ? "Chat is unavailable: bot blocked or chat not found"
             : "Failed to send message",
         });
 

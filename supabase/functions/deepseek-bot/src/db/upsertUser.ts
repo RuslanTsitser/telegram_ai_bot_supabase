@@ -35,6 +35,8 @@ export async function upsertUser(
         last_name: ctx.from.last_name,
         language: supportedLanguage,
         last_activity: new Date().toISOString(),
+        // Пользователь написал боту, значит напоминания снова дойдут
+        is_active: true,
       }, { onConflict: "telegram_user_id" })
       .select()
       .single();
